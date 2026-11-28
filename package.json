@@ -6,21 +6,25 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "db:setup": "node --env-file-if-exists=.env.local scripts/setup-auth.mjs"
   },
   "engines": {
-    "node": ">=20.9.0"
+    "node": ">=22.19.0"
   },
   "dependencies": {
     "@fontsource/kanit": "5.2.8",
+    "better-auth": "1.7.28",
     "lucide-react": "0.563.0",
     "next": "16.4.2",
+    "pg": "8.23.1",
     "react": "19.2.8",
     "react-dom": "19.2.8"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.3.3",
     "@types/node": "24.13.3",
+    "@types/pg": "8.23.1",
     "@types/react": "19.2.18",
     "@types/react-dom": "19.2.3",
     "postcss": "8.5.15",

@@ -1,8 +1,8 @@
 "use client"
 
 import { LockKeyhole, Shield } from "lucide-react"
-import Link from "next/link"
 import { useState } from "react"
+import { authClient } from "../lib/auth-client"
 import { Brand } from "./brand"
 import { Button } from "./ui"
 
@@ -17,10 +17,44 @@ function GoogleMark() {
   )
 }
 
-export function SignIn() {
-  const [message, setMessage] = useState("")
+function GoogleSignInButton({ switchAccount = false, failed = false }: { switchAccount?: boolean; failed?: boolean }) {
+  const [pending, setPending] = useState(false)
+  const [hasError, setHasError] = useState(failed)
+
+  async function signIn() {
+    setPending(true)
+    setHasError(false)
+    try {
+      if (switchAccount) {
+        const { error } = await authClient.signOut()
+        if (error) throw error
+      }
+      const { data, error } = await authClient.signIn.social({
+        provider: "google",
+        callbackURL: "/",
+        errorCallbackURL: "/login?error=oauth",
+      })
+      if (error || !data?.url) throw new Error("Could not start Google sign-in")
+    } catch {
+      setHasError(true)
+      setPending(false)
+    }
+  }
+
   return (
-    <main className="sign-in">
+    <>
+      <Button variant={switchAccount ? "primary" : "secondary"} className={switchAccount ? "" : "google-button"} disabled={pending} onClick={signIn}>
+        {!switchAccount && <GoogleMark />}
+        {pending ? "กำลังเปิด Google…" : switchAccount ? "ใช้บัญชี Google อื่น" : "เข้าสู่ระบบด้วย Google"}
+      </Button>
+      {hasError && <p className="sign-in-message" role="alert">เข้าสู่ระบบด้วย Google ไม่สำเร็จ กรุณาลองอีกครั้ง</p>}
+    </>
+  )
+}
+
+export function SignIn({ failed }: { failed: boolean }) {
+  return (
+    <main className="sign-in" data-theme="light">
       <div className="sign-in-hero">
         <div className="sign-in-brand"><Brand large /><p>คลังเอกสารครอบครัว</p></div>
       </div>
@@ -28,27 +62,24 @@ export function SignIn() {
         <div className="sign-in-content">
           <h1>เข้าสู่ระบบ</h1>
           <p>ใช้บัญชี Google ที่ได้รับสิทธิ์จากผู้ดูแลคลัง</p>
-          <Button variant="secondary" className="google-button" onClick={() => setMessage("หน้านี้เป็นตัวอย่าง UI สำหรับเชื่อม Google Login ผ่าน Better Auth")}>
-            <GoogleMark />เข้าสู่ระบบด้วย Google
-          </Button>
-          {message && <p className="sign-in-message" role="status">{message}</p>}
+          <GoogleSignInButton failed={failed} />
         </div>
       </div>
     </main>
   )
 }
 
-export function AccessDenied() {
+export function AccessDenied({ email }: { email: string }) {
   return (
-    <div className="access-screen">
+    <div className="access-screen" data-theme="light">
       <header><Brand /></header>
       <main>
         <section className="card access-card" aria-labelledby="access-title">
           <div className="access-icon"><Shield size={51} aria-hidden="true" /><LockKeyhole size={22} aria-hidden="true" /></div>
           <h1 id="access-title">บัญชีนี้ยังไม่มีสิทธิ์เข้าคลัง</h1>
           <p>ติดต่อผู้ดูแลคลังเพื่อขอสิทธิ์ หรือเลือกบัญชี Google อื่น</p>
-          <p className="guest-email">guest@example.com</p>
-          <Link href="/login" className="button button-primary">ใช้บัญชี Google อื่น</Link>
+          <p className="guest-email">{email}</p>
+          <GoogleSignInButton switchAccount />
         </section>
       </main>
     </div>

@@ -1,5 +1,7 @@
 import { CategoryManager } from "../../../components/admin/category-manager"
+import { requireArchivePage } from "../../../lib/access"
 
-export default function CategoriesPage() {
+export default async function CategoriesPage() {
+  await requireArchivePage("admin")
   return <CategoryManager />
 }

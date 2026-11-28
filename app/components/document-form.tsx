@@ -3,14 +3,14 @@
 import { Upload, X } from "lucide-react"
 import { useRef, useState } from "react"
 import type { Document } from "../documents"
-import { demoUser, useArchive } from "./archive-provider"
+import { useArchive } from "./archive-provider"
 import { CategorySelect, fileSize } from "./document-controls"
 import { Button, FileIcon, Modal } from "./ui"
 
 const maxFileSize = 25 * 1024 * 1024
 
 export function DocumentForm({ entry, onClose }: { entry?: Document; onClose: () => void }) {
-  const { today, setDocuments } = useArchive()
+  const { today, displayName, setDocuments } = useArchive()
   const input = useRef<HTMLInputElement>(null)
   const [file, setFile] = useState<File>()
   const [title, setTitle] = useState(entry?.title ?? "")
@@ -45,7 +45,7 @@ export function DocumentForm({ entry, onClose }: { entry?: Document; onClose: ()
       if (!file) { setError("เลือกไฟล์ที่ต้องการอัปโหลด"); return }
       const newEntry: Document = {
         ...data, id: crypto.randomUUID(), filename: file.name, size: file.size, addedOn: today,
-        uploadedBy: demoUser.name, type: /\.pdf$/i.test(file.name) ? "PDF" : "DOCX",
+        uploadedBy: displayName, type: /\.pdf$/i.test(file.name) ? "PDF" : "DOCX",
         fileUrl: URL.createObjectURL(file.slice(0, file.size, /\.pdf$/i.test(file.name) ? "application/pdf" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document")),
       }
       setDocuments((documents) => [newEntry, ...documents])

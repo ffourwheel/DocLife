@@ -3,23 +3,9 @@
 import { createContext, useContext, useState, type ReactNode } from "react"
 import { categories as initialCategories, type ArchiveCategory, type Document, type Theme } from "../documents"
 
-export const demoUser = { name: "พัชรพล ชัยกุล", email: "patcharapon@example.com", initials: "P" }
-export type Member = {
-  email: string
-  name: string
-  role: "Admin" | "Member"
-  status: "active" | "pending" | "revoked"
-}
-
-const initialMembers: Member[] = [
-  { email: demoUser.email, name: demoUser.name, role: "Admin", status: "active" },
-  { email: "arunee@example.com", name: "อรุณี ศิริไพศาล", role: "Member", status: "active" },
-  { email: "kittiphop@example.com", name: "กิตติภพ แสงวิจิตร", role: "Member", status: "pending" },
-  { email: "supitcha@example.com", name: "สุพิชญาณ์ กองเนียม", role: "Member", status: "revoked" },
-]
-
 type ArchiveState = {
   today: string
+  displayName: string
   theme: Theme
   toggleTheme: () => void
   documents: Document[]
@@ -27,21 +13,19 @@ type ArchiveState = {
   categories: ArchiveCategory[]
   setCategories: React.Dispatch<React.SetStateAction<ArchiveCategory[]>>
   categoryName: (id: string) => string
-  members: Member[]
-  setMembers: React.Dispatch<React.SetStateAction<Member[]>>
 }
 
 const ArchiveContext = createContext<ArchiveState | null>(null)
 
-export function ArchiveProvider({ children, initialDocuments, initialTheme, today }: {
+export function ArchiveProvider({ children, initialDocuments, initialTheme, today, displayName }: {
   children: ReactNode
   initialDocuments: Document[]
   initialTheme: Theme
   today: string
+  displayName: string
 }) {
   const [documents, setDocuments] = useState(initialDocuments)
   const [categories, setCategories] = useState<ArchiveCategory[]>([...initialCategories])
-  const [members, setMembers] = useState(initialMembers)
   const [theme, setTheme] = useState(initialTheme)
 
   function toggleTheme() {
@@ -53,7 +37,7 @@ export function ArchiveProvider({ children, initialDocuments, initialTheme, toda
 
   return (
     <ArchiveContext.Provider value={{
-      today, theme, toggleTheme, documents, setDocuments, categories, setCategories, members, setMembers,
+      today, displayName, theme, toggleTheme, documents, setDocuments, categories, setCategories,
       categoryName: (id) => categories.find((category) => category.id === id)?.label ?? "ยังไม่จัดหมวด",
     }}>
       {children}
