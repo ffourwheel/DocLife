@@ -6,7 +6,7 @@ export const categories = [
   { id: "uncategorized", label: "ยังไม่จัดหมวด" },
 ] as const
 
-export type Category = (typeof categories)[number]["id"]
+export type ArchiveCategory = { id: string; label: string }
 export type FileType = "PDF" | "DOCX"
 export type Theme = "light" | "dark"
 
@@ -15,11 +15,17 @@ export type Document = {
   title: string
   filename: string
   type: FileType
-  category: Category
+  category: string
   addedOn: string
   dueOn?: string
   excerpt?: string
   fileUrl?: string
+  reference?: string
+  uploadedBy?: string
+  size?: number
+  note?: string
+  position?: number
+  pageCount?: number
 }
 
 const millisecondsPerDay = 86_400_000
@@ -45,7 +51,8 @@ export function daysUntil(date: string, today: string) {
 
 export function matchesQuery(document: Document, query: string) {
   const terms = query.normalize("NFC").toLowerCase().trim().split(/\s+/)
-  const text = [document.title, document.filename, document.excerpt].join(" ").normalize("NFC").toLowerCase()
+  const text = [document.title, document.filename, document.reference, document.excerpt, document.note]
+    .join(" ").normalize("NFC").toLowerCase()
   return terms.every((term) => text.includes(term))
 }
 
@@ -55,13 +62,30 @@ export function sampleDocuments(today: string): Document[] {
 
   return [
     {
+      id: "repair-quote",
+      title: "ใบเสนอราคาซ่อมแอร์รถ",
+      filename: "ใบเสนอราคาซ่อมแอร์รถ.pdf",
+      type: "PDF",
+      category: "car",
+      addedOn: dateAt(-1),
+      dueOn: dateAt(-1),
+      reference: "เลขอ้างอิง: QT-2501-0345",
+      excerpt: "รายการซ่อม: เปลี่ยนคอมเพรสเซอร์เครื่องปรับอากาศ พร้อมน้ำยาแอร์และค่าแรงติดตั้ง",
+      position: 2,
+      pageCount: 3,
+      uploadedBy: "พัชรพล ชัยกุล",
+      size: 401408,
+    },
+    {
       id: "car-insurance",
-      title: "กรมธรรม์ประกันรถ",
+      title: "กรมธรรม์ประกันรถยนต์",
       filename: "ประกันรถ-2569.pdf",
       type: "PDF",
       category: "car",
       addedOn: dateAt(-2),
-      dueOn: dateAt(5),
+      dueOn: dateAt(0),
+      reference: "เลขกรมธรรม์: MT-89273456",
+      uploadedBy: "อรุณี ศิริไพศาล",
       excerpt: "กรมธรรม์ประกันภัยรถยนต์ เลขอ้างอิง INS-2026-014 ครอบคลุมความเสียหายต่อตัวรถและบุคคลภายนอก",
     },
     {
@@ -72,25 +96,9 @@ export function sampleDocuments(today: string): Document[] {
       category: "home",
       addedOn: dateAt(-4),
       dueOn: dateAt(13),
+      reference: "เลขสัญญา: RH-2024-017",
+      uploadedBy: "พัชรพล ชัยกุล",
       excerpt: "สัญญาเช่าที่พักอาศัย ระบุระยะเวลาเช่า เงินประกัน และเงื่อนไขการต่อสัญญา",
-    },
-    {
-      id: "repair",
-      title: "ใบเสร็จค่าซ่อมรถ",
-      filename: "ใบเสร็จค่าซ่อมรถ.pdf",
-      type: "PDF",
-      category: "car",
-      addedOn: dateAt(-8),
-      excerpt: "ใบเสร็จรับเงิน QT-2026-011 รายการเปลี่ยนคอมเพรสเซอร์เครื่องปรับอากาศและค่าแรง",
-    },
-    {
-      id: "health",
-      title: "เอกสารตรวจสุขภาพ",
-      filename: "ผลตรวจสุขภาพ.docx",
-      type: "DOCX",
-      category: "health",
-      addedOn: dateAt(-10),
-      excerpt: "สรุปการตรวจสุขภาพประจำปีและกำหนดนัดติดตามผล",
     },
     {
       id: "utilities",
@@ -100,7 +108,19 @@ export function sampleDocuments(today: string): Document[] {
       category: "finance",
       addedOn: dateAt(-12),
       dueOn: dateAt(-3),
+      reference: "เลขที่ใบแจ้ง: MEA-6801-778899",
       excerpt: "ใบแจ้งค่าไฟฟ้าประจำเดือน พร้อมเลขอ้างอิงสำหรับชำระเงิน",
+    },
+    {
+      id: "air-manual",
+      title: "คู่มือเครื่องปรับอากาศ",
+      filename: "คู่มือเครื่องปรับอากาศ.docx",
+      type: "DOCX",
+      category: "home",
+      addedOn: dateAt(-18),
+      reference: "รุ่น: AC-18VT",
+      excerpt: "คู่มือการใช้งานเครื่องปรับอากาศ การทำความสะอาดแผ่นกรอง และการตรวจเช็กตามระยะ",
+      position: 3,
     },
   ]
 }
