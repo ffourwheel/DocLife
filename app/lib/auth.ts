@@ -5,7 +5,7 @@ let database: Pool | undefined
 
 export function getDatabase() {
   const connectionString = process.env.DATABASE_URL
-  if (!connectionString) throw new Error("DATABASE_URL is required")
+  if (!connectionString && !process.env.PGHOST) throw new Error("Set DATABASE_URL or PGHOST to connect to PostgreSQL")
   return database ??= new Pool({ connectionString })
 }
 

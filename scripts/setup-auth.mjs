@@ -1,7 +1,9 @@
 import { getMigrations } from "better-auth/db/migration"
 import { Pool } from "pg"
 
-if (!process.env.DATABASE_URL) throw new Error("Set DATABASE_URL before running db:setup")
+if (!process.env.DATABASE_URL && !process.env.PGHOST) {
+  throw new Error("Set DATABASE_URL or PGHOST before running db:setup")
+}
 
 const database = new Pool({ connectionString: process.env.DATABASE_URL })
 

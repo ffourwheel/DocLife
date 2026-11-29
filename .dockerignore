@@ -1,0 +1,8 @@
+.git
+.next
+node_modules
+.env*
+*.tsbuildinfo
+next-env.d.ts
+docs
+Ref-Design
