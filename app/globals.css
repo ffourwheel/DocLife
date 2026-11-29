@@ -373,6 +373,24 @@ mark { background: #fff09b; color: #382e08; border-radius: 3px; padding-inline: 
 .admin-table th:last-child { text-align: center; }
 .admin-table .row-menu { margin-inline: auto; }
 .admin-table .file-icon { width: 32px; height: 38px; }
+.member-filters { align-items: center; gap: 12px; margin-bottom: 29px; }
+.member-filters .search-input { min-height: 53px; font-size: 18px; }
+.member-filter { position: relative; flex: 1 0 min(155px, 100%); }
+.member-filter > span:first-child { position: absolute; z-index: 1; top: 6px; left: 14px; color: var(--muted); font-size: 13px; pointer-events: none; }
+.member-filter .select-wrap { display: flex; }
+.member-filter select { min-height: 60px; padding-top: 22px; font-size: 17px; }
+.member-management .admin-table th { background: var(--surface); font-size: 18px; }
+.member-management .admin-table :is(th, td) { padding-inline: 20px; }
+.member-management .admin-table td { padding-block: 17px; }
+.member-management .admin-table td:first-child { width: 40%; }
+.member-management .admin-table .action-cell { width: 17%; }
+.member-management .row-menu .icon-button { width: 44px; height: 36px; background: var(--surface); }
+.member-management .row-menu .icon-button:hover,
+.member-management .row-menu:has(.row-dropdown:popover-open) .icon-button { border-color: var(--brand); color: var(--teal-text); }
+.member-management .badge { border-radius: 12px; padding: 4px 13px; font-size: 15px; }
+.member-identity strong { font-size: 18px; }
+.member-feedback { margin-bottom: 10px; color: var(--success-text); }
+.member-action-target { overflow-wrap: anywhere; }
 .member-identity .avatar[data-variant="1"] { background: #536e82; color: #fff; }
 .member-identity .avatar[data-variant="2"] { background: #378073; color: #fff; }
 .member-identity .avatar[data-variant="3"] { background: #768284; color: #fff; }

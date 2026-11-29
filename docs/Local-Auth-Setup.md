@@ -36,20 +36,7 @@ curl.exe -I http://localhost:3000/
 curl.exe -i http://localhost:3000/api/admin/members
 ```
 
-เปิดเว็บแล้วล็อกอินด้วยบัญชี Admin ที่ตั้งไว้ สำหรับบัญชี Member ให้เปิด PostgreSQL ใน container แล้วเพิ่มอีเมลของบัญชี Google ที่ต้องการทดสอบ
-
-```powershell
-docker compose exec db psql -U doclife -d doclife
-```
-
-```sql
-INSERT INTO memberships (email, role)
-VALUES (lower('member@example.com'), 'member')
-ON CONFLICT (email) DO NOTHING;
-\q
-```
-
-ใช้บัญชี Google คนละบัญชีสำหรับ Admin, Member และบัญชีนอกรายชื่อ ทดสอบตามตารางด้านล่างด้วยหน้าต่างไม่ระบุตัวตน หรือออกจากระบบก่อนสลับบัญชี เทียบหน้าล็อกอินกับ [ภาพ 01](../Ref-Design/01-sign-in.png) และหน้าปฏิเสธสิทธิ์กับ [ภาพ 10](../Ref-Design/10-access-denied.png)
+เปิดเว็บแล้วล็อกอินด้วยบัญชี Admin ที่ตั้งไว้ ใช้บัญชี Google คนละบัญชีสำหรับ Admin, Member และบัญชีนอกรายชื่อ ทดสอบตามตารางด้านล่างด้วยหน้าต่างไม่ระบุตัวตน หรือออกจากระบบก่อนสลับบัญชี เทียบหน้าล็อกอินกับ [ภาพ 01](../Ref-Design/01-sign-in.png) และหน้าปฏิเสธสิทธิ์กับ [ภาพ 10](../Ref-Design/10-access-denied.png)
 
 หากเว็บเปิดไม่ได้ ตรวจด้วย `docker compose logs db db-setup web` เมื่อทดสอบเสร็จ ใช้ `docker compose down` เพื่อหยุดบริการและเก็บข้อมูล PostgreSQL ไว้
 
@@ -63,13 +50,7 @@ ON CONFLICT (email) DO NOTHING;
 
 ## ทดสอบบทบาทในฐานข้อมูลทดสอบ
 
-เพิ่มอีเมลของบัญชีทดสอบใน PostgreSQL ก่อนล็อกอินด้วยบทบาท Member
-
-```sql
-INSERT INTO memberships (email, role) VALUES ('member@example.com', 'member');
-```
-
-เปลี่ยนตัวอย่างเป็นอีเมลของบัญชี Google ที่จะใช้ทดสอบ ส่วนบัญชีทดสอบที่จะใช้ดูหน้าปฏิเสธสิทธิ์ให้คงไว้นอกรายชื่อสมาชิก
+ล็อกอินด้วยบัญชี Admin แล้วไปที่ **หลังบ้าน → สมาชิก → เพิ่มสมาชิก** กรอกอีเมล Google ของบัญชีทดสอบและเลือก Member รายการจะแสดงสถานะ **รอเข้าสู่ระบบ** จนกว่าบัญชีนั้นจะเข้าคลังครั้งแรก ส่วนบัญชีทดสอบที่จะใช้ดูหน้าปฏิเสธสิทธิ์ให้คงไว้นอกรายชื่อสมาชิก
 
 | บัญชี | หน้าเว็บ | `GET /api/admin/members` |
 | --- | --- | --- |
