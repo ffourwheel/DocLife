@@ -22,6 +22,28 @@ try {
       CHECK (status <> 'active' OR user_id IS NOT NULL)
     )`)
 
+    await connection.query(`CREATE TABLE IF NOT EXISTS archive_documents (
+      id uuid PRIMARY KEY,
+      object_key text NOT NULL UNIQUE,
+      fingerprint text NOT NULL,
+      title text NOT NULL,
+      filename text NOT NULL,
+      type text NOT NULL CHECK (type IN ('PDF', 'DOCX')),
+      category text NOT NULL,
+      size integer NOT NULL CHECK (size > 0 AND size <= 26214400),
+      page_count integer,
+      due_on date,
+      uploader_id text NOT NULL REFERENCES "user"(id),
+      uploader_name text NOT NULL,
+      upload_started_at timestamptz NOT NULL DEFAULT now(),
+      ready_at timestamptz,
+      CHECK ((type = 'PDF' AND page_count IS NOT NULL AND page_count BETWEEN 1 AND 100)
+        OR (type = 'DOCX' AND page_count IS NULL))
+    )`)
+    await connection.query(`CREATE INDEX IF NOT EXISTS archive_documents_pending_idx
+      ON archive_documents (upload_started_at) WHERE ready_at IS NULL`)
+    await connection.query(`CREATE INDEX IF NOT EXISTS archive_documents_ready_idx
+      ON archive_documents (ready_at DESC, id DESC) WHERE ready_at IS NOT NULL`)
     const { rowCount } = await connection.query("SELECT 1 FROM memberships LIMIT 1")
     if (rowCount === 0) {
       const email = process.env.DOCLIFE_INITIAL_ADMIN_EMAIL?.trim().toLowerCase()
@@ -33,7 +55,7 @@ try {
   } finally {
     await connection.query("SELECT pg_advisory_unlock(638571702)").finally(() => connection.release())
   }
-  console.log("DocLife auth database is ready")
+  console.log("DocLife database is ready")
 } finally {
   await database.end()
 }

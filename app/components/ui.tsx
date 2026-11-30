@@ -71,7 +71,7 @@ export function RowMenu({ label, children }: { label: string; children: ReactNod
   )
 }
 
-export function Modal({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
+export function Modal({ title, children, onClose, busy = false }: { title: string; children: ReactNode; onClose: () => void; busy?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const id = useId()
   useEffect(() => {
@@ -85,10 +85,10 @@ export function Modal({ title, children, onClose }: { title: string; children: R
   }, [])
 
   return (
-    <dialog ref={dialog} className="modal" aria-labelledby={id} onCancel={(event) => { event.preventDefault(); onClose() }}
-      onClick={(event) => { if (event.target === event.currentTarget) onClose() }}>
+    <dialog ref={dialog} className="modal" aria-labelledby={id} onCancel={(event) => { event.preventDefault(); if (!busy) onClose() }}
+      onClick={(event) => { if (!busy && event.target === event.currentTarget) onClose() }}>
       <div className="modal-inner">
-        <div className="modal-heading"><h2 id={id}>{title}</h2><button className="icon-button" type="button" aria-label="ปิด" onClick={onClose}><X size={21} /></button></div>
+        <div className="modal-heading"><h2 id={id}>{title}</h2><button className="icon-button" type="button" aria-label="ปิด" onClick={onClose} disabled={busy}><X size={21} /></button></div>
         {children}
       </div>
     </dialog>

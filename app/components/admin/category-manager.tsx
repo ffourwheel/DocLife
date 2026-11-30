@@ -42,7 +42,7 @@ function CategoryForm({ entry, onClose }: { entry?: ArchiveCategory; onClose: ()
 }
 
 export function CategoryManager() {
-  const { categories, setCategories, documents, setDocuments } = useArchive()
+  const { categories, setCategories, documents } = useArchive()
   const [form, setForm] = useState<ArchiveCategory | "add">()
   const [removing, setRemoving] = useState<ArchiveCategory>()
   const counts = new Map<string, number>()
@@ -50,7 +50,6 @@ export function CategoryManager() {
 
   function remove(entry: ArchiveCategory) {
     setCategories((current) => current.filter((item) => item.id !== entry.id))
-    setDocuments((current) => current.map((item) => item.category === entry.id ? { ...item, category: "uncategorized" } : item))
     setRemoving(undefined)
   }
 
@@ -61,7 +60,7 @@ export function CategoryManager() {
         {categories.map((entry) => <tr key={entry.id}>
           <td><div className="category-label"><Folder className="category-folder" data-category={entry.id} size={28} aria-hidden="true" /><strong>{entry.label}</strong></div></td>
           <td>{counts.get(entry.id) ?? 0}</td>
-          <td className="action-cell">{entry.id !== "uncategorized" && <RowMenu label={`จัดการ ${entry.label}`}>
+          <td className="action-cell">{entry.id !== "uncategorized" && !counts.get(entry.id) && <RowMenu label={`จัดการ ${entry.label}`}>
             <button type="button" onClick={() => setForm(entry)}><Pencil size={17} />เปลี่ยนชื่อ</button>
             <button type="button" className="danger-text" onClick={() => setRemoving(entry)}><Trash2 size={17} />ลบหมวดหมู่</button>
           </RowMenu>}</td>
@@ -69,7 +68,7 @@ export function CategoryManager() {
       </AdminTable>
       {form && <CategoryForm entry={form === "add" ? undefined : form} onClose={() => setForm(undefined)} />}
       {removing && <ConfirmDialog title="ลบหมวดหมู่" action="ลบหมวดหมู่" onClose={() => setRemoving(undefined)} onConfirm={() => remove(removing)}>
-        เอกสาร {counts.get(removing.id) ?? 0} รายการใน “{removing.label}” จะย้ายไป “ยังไม่จัดหมวด”
+        ต้องการลบหมวดหมู่ “{removing.label}” หรือไม่
       </ConfirmDialog>}
     </>
   )
