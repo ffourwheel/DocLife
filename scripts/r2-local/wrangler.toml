@@ -1,0 +1,11 @@
+name = "doclife-r2-local"
+main = "worker.mjs"
+compatibility_date = "2026-11-24"
+
+[[r2_buckets]]
+binding = "ARCHIVE"
+bucket_name = "doclife-local"
+
+[r2_buckets.local_dev.experimental_s3_credentials]
+accessKeyId = "doclife-local"
+secretAccessKey = "doclife-local-test-secret"

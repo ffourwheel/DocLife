@@ -1,28 +1,30 @@
 "use client"
 
-import { ChevronRight, ExternalLink, Eye, Folder, Pencil, Plus } from "lucide-react"
+import { ChevronRight, ExternalLink, Eye, Folder, Plus } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"
 import { daysUntil, formatDate, matchesQuery, type Document, type FileType } from "../documents"
 import { useArchive } from "./archive-provider"
-import { CategoryBadge, CategorySelect, FileTypeSelect } from "./document-controls"
+import { CategoryBadge, CategorySelect, FileTypeSelect, IndexStatus } from "./document-controls"
 import { DocumentForm } from "./document-form"
 import { Badge, Button, EmptyState, FileIcon, PageHeading, RowMenu, SearchInput } from "./ui"
 
-function DocumentTable({ entries, onEdit }: { entries: Document[]; onEdit: (entry: Document) => void }) {
+function DocumentTable({ entries }: { entries: Document[] }) {
   return (
     <div className="card table-wrap">
       <table className="archive-table library-table">
         <thead><tr><th scope="col">ชื่อเอกสาร</th><th scope="col">หมวดหมู่</th><th scope="col">วันที่อัปโหลด</th><th scope="col"><span className="sr-only">จัดการ</span></th></tr></thead>
         <tbody>{entries.map((entry) => <tr key={entry.id}>
-          <td><Link href={`/documents/${entry.id}`} className="file-label">
-            <FileIcon type={entry.type} /><span><strong>{entry.title}</strong><small>{entry.reference ?? entry.filename}</small></span>
-          </Link></td>
+          <td>
+            <Link href={`/documents/${entry.id}`} className="file-label">
+              <FileIcon type={entry.type} /><span><strong>{entry.title}</strong><small>{entry.filename}</small></span>
+            </Link>
+            <div className="library-document-meta"><small>เพิ่มโดย {entry.uploadedBy ?? "—"}</small><IndexStatus entry={entry} /></div>
+          </td>
           <td><CategoryBadge category={entry.category} /></td>
           <td className="nowrap">{formatDate(entry.addedOn)}</td>
           <td className="action-cell"><RowMenu label={`จัดการ ${entry.title}`}>
             <Link href={`/documents/${entry.id}`}><Eye size={17} />เปิดเอกสาร</Link>
-            <button type="button" onClick={() => onEdit(entry)}><Pencil size={17} />แก้ไขข้อมูล</button>
           </RowMenu></td>
         </tr>)}</tbody>
       </table>
@@ -90,7 +92,7 @@ export function DocumentLibrary() {
   const [query, setQuery] = useState("")
   const [category, setCategory] = useState("")
   const [fileType, setFileType] = useState<FileType | "">("")
-  const [form, setForm] = useState<Document | "upload">()
+  const [uploadOpen, setUploadOpen] = useState(false)
   const term = query.trim()
   const entries = documents.filter((entry) =>
     (!category || entry.category === category) && (!fileType || entry.type === fileType) && matchesQuery(entry, term))
@@ -107,7 +109,7 @@ export function DocumentLibrary() {
 
   return (
     <>
-      <PageHeading title="คลังเอกสาร"><Button onClick={() => setForm("upload")}><Plus size={24} />อัปโหลดเอกสาร</Button></PageHeading>
+      <PageHeading title="คลังเอกสาร"><Button onClick={() => setUploadOpen(true)}><Plus size={24} />อัปโหลดเอกสาร</Button></PageHeading>
       <div className={`library-controls ${term ? "is-searching" : ""}`}>
         <SearchInput value={query} onChange={setQuery} onSubmit={() => setQuery(term)} placeholder="ค้นหาชื่อไฟล์ เลขอ้างอิง หรือเนื้อหา" />
         {term && <CategorySelect value={category} onChange={setCategory} all />}
@@ -118,11 +120,11 @@ export function DocumentLibrary() {
       </div>
       {term ? <SearchResults entries={results} query={term} onClear={clearFilters} /> :
         <div className="library-columns">
-          {entries.length > 0 ? <DocumentTable entries={entries} onEdit={setForm} /> :
+          {entries.length > 0 ? <DocumentTable entries={entries} /> :
             <EmptyState>{documents.length === 0 ? "ยังไม่มีเอกสาร" : "ไม่มีเอกสารในตัวกรองนี้"} {documents.length > 0 && <button type="button" className="text-link" onClick={clearFilters}>ล้างตัวกรอง</button>}</EmptyState>}
           <UpcomingPanel />
         </div>}
-      {form && <DocumentForm entry={form === "upload" ? undefined : form} onClose={() => setForm(undefined)} />}
+      {uploadOpen && <DocumentForm onClose={() => setUploadOpen(false)} onUploaded={clearFilters} />}
     </>
   )
 }
