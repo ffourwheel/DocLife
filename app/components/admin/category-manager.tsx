@@ -2,55 +2,45 @@
 
 import { Folder, Pencil, Plus, Trash2 } from "lucide-react"
 import { useState } from "react"
-import type { ArchiveCategory } from "../../documents"
+import { uncategorizedCategoryId, type ArchiveCategory } from "../../documents"
 import { useArchive } from "../archive-provider"
-import { Button, ConfirmDialog, Modal, PageHeading, RowMenu } from "../ui"
+import { CategoryForm } from "../category-form"
+import { Button, ConfirmDialog, PageHeading, RowMenu } from "../ui"
 import { AdminTable } from "./admin-table"
 
-function CategoryForm({ entry, onClose }: { entry?: ArchiveCategory; onClose: () => void }) {
-  const { categories, setCategories } = useArchive()
-  const [name, setName] = useState(entry?.label ?? "")
-  const [error, setError] = useState("")
-
-  function save(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const label = name.trim().normalize("NFC")
-    if (!label) { setError("กรอกชื่อหมวดหมู่"); return }
-    if (categories.some((item) => item.id !== entry?.id && item.label.toLowerCase() === label.toLowerCase())) {
-      setError("ชื่อนี้ถูกใช้แล้ว")
-      return
-    }
-    if (entry) {
-      setCategories((current) => current.map((item) => item.id === entry.id ? { ...item, label } : item))
-    } else {
-      const id = crypto.randomUUID()
-      setCategories((current) => {
-        const systemCategory = current.find((item) => item.id === "uncategorized")!
-        return [...current.filter((item) => item.id !== systemCategory.id), { id, label }, systemCategory]
-      })
-    }
-    onClose()
-  }
-
-  return <Modal title={entry ? "เปลี่ยนชื่อหมวดหมู่" : "เพิ่มหมวดหมู่"} onClose={onClose}>
-    <form className="field-stack" onSubmit={save}>
-      <label className="field">ชื่อหมวดหมู่<input value={name} onChange={(event) => setName(event.target.value)} required /></label>
-      {error && <p className="form-error" role="alert">{error}</p>}
-      <div className="modal-actions"><Button variant="secondary" onClick={onClose}>ยกเลิก</Button><Button type="submit">บันทึก</Button></div>
-    </form>
-  </Modal>
-}
-
 export function CategoryManager() {
-  const { categories, setCategories, documents } = useArchive()
+  const { categories, setCategories, documents, setDocuments } = useArchive()
   const [form, setForm] = useState<ArchiveCategory | "add">()
   const [removing, setRemoving] = useState<ArchiveCategory>()
+  const [deleting, setDeleting] = useState(false)
+  const [error, setError] = useState("")
   const counts = new Map<string, number>()
   for (const entry of documents) counts.set(entry.category, (counts.get(entry.category) ?? 0) + 1)
 
-  function remove(entry: ArchiveCategory) {
-    setCategories((current) => current.filter((item) => item.id !== entry.id))
-    setRemoving(undefined)
+  async function remove(entry: ArchiveCategory) {
+    if (deleting) return
+    setDeleting(true)
+    setError("")
+    try {
+      const response = await fetch("/api/admin/categories", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: entry.id }),
+      })
+      if (!response.ok) {
+        const result = await response.json()
+        setError(result.error ?? "ลบหมวดหมู่ไม่สำเร็จ กรุณาลองอีกครั้ง")
+        return
+      }
+      setCategories((current) => current.filter((item) => item.id !== entry.id))
+      setDocuments((current) => current.map((item) => item.category === entry.id
+        ? { ...item, category: uncategorizedCategoryId } : item))
+      setRemoving(undefined)
+    } catch {
+      setError("ลบหมวดหมู่ไม่สำเร็จ กรุณาลองอีกครั้ง")
+    } finally {
+      setDeleting(false)
+    }
   }
 
   return (
@@ -60,15 +50,16 @@ export function CategoryManager() {
         {categories.map((entry) => <tr key={entry.id}>
           <td><div className="category-label"><Folder className="category-folder" data-category={entry.id} size={28} aria-hidden="true" /><strong>{entry.label}</strong></div></td>
           <td>{counts.get(entry.id) ?? 0}</td>
-          <td className="action-cell">{entry.id !== "uncategorized" && !counts.get(entry.id) && <RowMenu label={`จัดการ ${entry.label}`}>
+          <td className="action-cell">{entry.id !== uncategorizedCategoryId && <RowMenu label={`จัดการ ${entry.label}`}>
             <button type="button" onClick={() => setForm(entry)}><Pencil size={17} />เปลี่ยนชื่อ</button>
-            <button type="button" className="danger-text" onClick={() => setRemoving(entry)}><Trash2 size={17} />ลบหมวดหมู่</button>
+            <button type="button" className="danger-text" onClick={() => { setError(""); setRemoving(entry) }}><Trash2 size={17} />ลบหมวดหมู่</button>
           </RowMenu>}</td>
         </tr>)}
       </AdminTable>
       {form && <CategoryForm entry={form === "add" ? undefined : form} onClose={() => setForm(undefined)} />}
-      {removing && <ConfirmDialog title="ลบหมวดหมู่" action="ลบหมวดหมู่" onClose={() => setRemoving(undefined)} onConfirm={() => remove(removing)}>
-        ต้องการลบหมวดหมู่ “{removing.label}” หรือไม่
+      {removing && <ConfirmDialog title="ลบหมวดหมู่" action={deleting ? "กำลังลบ…" : "ลบหมวดหมู่"}
+        onClose={() => setRemoving(undefined)} onConfirm={() => remove(removing)} busy={deleting} error={error}>
+        เอกสาร {counts.get(removing.id) ?? 0} รายการใน “{removing.label}” จะย้ายไป “ยังไม่จัดหมวด”
       </ConfirmDialog>}
     </>
   )

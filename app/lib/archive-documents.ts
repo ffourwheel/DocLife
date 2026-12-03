@@ -114,7 +114,12 @@ export async function saveArchiveDocument(upload: Upload, user: ArchiveUser) {
      WHERE archive_documents.uploader_id = EXCLUDED.uploader_id
        AND archive_documents.fingerprint = EXCLUDED.fingerprint`,
     [id, key, fingerprint, title, filename, type, category, bytes.length, pageCount, dueOn, user.id, user.name.trim() || user.email],
-  )
+  ).catch((error) => {
+    if (error?.code === "23503" && error.constraint === "archive_documents_category_fk") {
+      throw new UploadError("หมวดหมู่นี้ไม่มีแล้ว กรุณาเลือกหมวดหมู่อื่น", 422)
+    }
+    throw error
+  })
   if (!registration.rowCount) throw new UploadError("รายการอัปโหลดนี้เปลี่ยนไป กรุณาเลือกไฟล์ใหม่", 409)
 
   let uploaded = false

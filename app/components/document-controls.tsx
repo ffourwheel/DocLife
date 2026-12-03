@@ -13,9 +13,14 @@ export function CategoryBadge({ category }: { category: string }) {
   return <Badge tone="teal"><Icon size={17} aria-hidden="true" />{categoryName(category)}</Badge>
 }
 
-export function CategorySelect({ value, onChange, all = false }: { value: string; onChange: (value: string) => void; all?: boolean }) {
+export function CategorySelect({ value, onChange, all = false, disabled }: {
+  value: string
+  onChange: (value: string) => void
+  all?: boolean
+  disabled?: boolean
+}) {
   const { categories } = useArchive()
-  return <Select label="หมวดหมู่" value={value} onChange={(event) => onChange(event.target.value)}>
+  return <Select label="หมวดหมู่" value={value} onChange={(event) => onChange(event.target.value)} disabled={disabled}>
     {all && <option value="">ทุกหมวดหมู่</option>}
     {categories.map((category) => <option key={category.id} value={category.id}>{category.label}</option>)}
   </Select>

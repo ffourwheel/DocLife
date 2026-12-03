@@ -95,17 +95,23 @@ export function Modal({ title, children, onClose, busy = false }: { title: strin
   )
 }
 
-export function ConfirmDialog({ title, children, action, onClose, onConfirm }: {
+export function ConfirmDialog({ title, children, action, onClose, onConfirm, busy = false, error }: {
   title: string
   children: ReactNode
   action: string
   onClose: () => void
   onConfirm: () => void
+  busy?: boolean
+  error?: string
 }) {
   return (
-    <Modal title={title} onClose={onClose}>
+    <Modal title={title} onClose={onClose} busy={busy}>
       <p className="muted">{children}</p>
-      <div className="modal-actions"><Button variant="secondary" onClick={onClose}>ยกเลิก</Button><Button variant="danger" onClick={onConfirm}>{action}</Button></div>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <div className="modal-actions">
+        <Button variant="secondary" onClick={onClose} disabled={busy}>ยกเลิก</Button>
+        <Button variant="danger" onClick={onConfirm} disabled={busy}>{action}</Button>
+      </div>
     </Modal>
   )
 }

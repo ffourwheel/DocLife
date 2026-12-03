@@ -1,23 +1,25 @@
 "use client"
 
-import { Upload, X } from "lucide-react"
+import { Plus, Upload, X } from "lucide-react"
 import { useRef, useState } from "react"
-import { categories, maxDocumentBytes, maxPdfPages, type Document } from "../documents"
+import { maxDocumentBytes, maxPdfPages, uncategorizedCategoryId, type Document } from "../documents"
 import { useArchive } from "./archive-provider"
-import { fileSize } from "./document-controls"
-import { Button, FileIcon, Modal, Select } from "./ui"
+import { CategoryForm } from "./category-form"
+import { CategorySelect, fileSize } from "./document-controls"
+import { Button, FileIcon, Modal } from "./ui"
 
 export function DocumentForm({ onClose, onUploaded }: { onClose: () => void; onUploaded: () => void }) {
-  const { setDocuments } = useArchive()
+  const { role, setDocuments } = useArchive()
   const input = useRef<HTMLInputElement>(null)
   const attempt = useRef<{ file: File; metadata: string; id: string }>(null)
   const [file, setFile] = useState<File>()
   const [title, setTitle] = useState("")
-  const [category, setCategory] = useState("uncategorized")
+  const [category, setCategory] = useState(uncategorizedCategoryId)
   const [dueOn, setDueOn] = useState("")
   const [error, setError] = useState("")
   const [dragging, setDragging] = useState(false)
   const [uploading, setUploading] = useState(false)
+  const [addingCategory, setAddingCategory] = useState(false)
 
   function pickFile(nextFile?: File) {
     if (!nextFile || uploading) return
@@ -73,7 +75,7 @@ export function DocumentForm({ onClose, onUploaded }: { onClose: () => void; onU
     }
   }
 
-  return (
+  return <>
     <Modal title="อัปโหลดเอกสาร" onClose={onClose} busy={uploading}>
       <form className="field-stack" onSubmit={save} aria-busy={uploading}>
         <div className={`upload-area ${dragging ? "is-dragging" : ""}`}
@@ -91,11 +93,15 @@ export function DocumentForm({ onClose, onUploaded }: { onClose: () => void; onU
           <button className="icon-button" type="button" aria-label="นำไฟล์ออก" disabled={uploading} onClick={() => setFile(undefined)}><X size={18} /></button>
         </div>}
         <label className="field">ชื่อเอกสาร <input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={200} required disabled={uploading} /></label>
-        <label className="field">หมวดหมู่
-          <Select label="หมวดหมู่" value={category} onChange={(event) => setCategory(event.target.value)} disabled={uploading}>
-            {categories.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
-          </Select>
-        </label>
+        <div className="field">
+          <span>หมวดหมู่</span>
+          <div className="upload-category-controls">
+            <CategorySelect value={category} onChange={setCategory} disabled={uploading} />
+            {role === "admin" && <button type="button" className="text-link" disabled={uploading} onClick={() => setAddingCategory(true)}>
+              <Plus size={18} aria-hidden="true" />เพิ่มหมวดหมู่
+            </button>}
+          </div>
+        </div>
         <label className="field">วันครบกำหนด <small>(ไม่บังคับ)</small><input type="date" value={dueOn} onChange={(event) => setDueOn(event.target.value)} disabled={uploading} /></label>
         {error && <p className="form-error" role="alert">{error}</p>}
         <div className="modal-actions">
@@ -104,5 +110,6 @@ export function DocumentForm({ onClose, onUploaded }: { onClose: () => void; onU
         </div>
       </form>
     </Modal>
-  )
+    {addingCategory && <CategoryForm onClose={() => setAddingCategory(false)} onSaved={(saved) => setCategory(saved.id)} />}
+  </>
 }

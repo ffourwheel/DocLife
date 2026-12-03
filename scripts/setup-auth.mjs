@@ -44,6 +44,25 @@ try {
       ON archive_documents (upload_started_at) WHERE ready_at IS NULL`)
     await connection.query(`CREATE INDEX IF NOT EXISTS archive_documents_ready_idx
       ON archive_documents (ready_at DESC, id DESC) WHERE ready_at IS NOT NULL`)
+    await connection.query(`DO $$
+      BEGIN
+        IF to_regclass('archive_categories') IS NULL THEN
+          CREATE TABLE archive_categories (
+            id text PRIMARY KEY,
+            label text NOT NULL CHECK (length(label) BETWEEN 1 AND 80),
+            display_order bigint GENERATED ALWAYS AS IDENTITY
+          );
+          CREATE UNIQUE INDEX archive_categories_label_unique ON archive_categories (lower(label));
+          INSERT INTO archive_categories (id, label) VALUES
+            ('home', 'บ้าน'), ('car', 'รถยนต์'), ('finance', 'การเงิน'),
+            ('health', 'สุขภาพ'), ('uncategorized', 'ยังไม่จัดหมวด');
+
+          ALTER TABLE archive_documents ALTER COLUMN category SET DEFAULT 'uncategorized';
+          ALTER TABLE archive_documents ADD CONSTRAINT archive_documents_category_fk
+            FOREIGN KEY (category) REFERENCES archive_categories(id) ON DELETE SET DEFAULT;
+          CREATE INDEX archive_documents_category_idx ON archive_documents (category);
+        END IF;
+      END $$`)
     const { rowCount } = await connection.query("SELECT 1 FROM memberships LIMIT 1")
     if (rowCount === 0) {
       const email = process.env.DOCLIFE_INITIAL_ADMIN_EMAIL?.trim().toLowerCase()

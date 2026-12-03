@@ -308,6 +308,9 @@ mark { background: #fff09b; color: #382e08; border-radius: 3px; padding-inline: 
 .field > small { font-weight: 400; }
 .field > :is(input, textarea) { min-height: 44px; padding: 7px 12px; border: 1px solid var(--control-line); border-radius: 8px; background: var(--surface); font-weight: 400; }
 .field select { font-weight: 400; }
+.upload-category-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 13px; }
+.upload-category-controls .select-wrap { flex: 1 1 180px; }
+.upload-category-controls .text-link { min-height: 36px; }
 .form-error { font-size: 14px; }
 .upload-area { display: grid; justify-items: center; gap: 5px; border: 1px dashed var(--control-line); border-radius: 10px; padding: 14px; text-align: center; }
 .upload-area.is-dragging { background: var(--teal-bg); border-color: var(--brand); }

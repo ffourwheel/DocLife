@@ -1,11 +1,13 @@
 "use client"
 
 import { createContext, useContext, useState, type ReactNode } from "react"
-import { categories as initialCategories, type ArchiveCategory, type Document, type Theme } from "../documents"
+import { uncategorizedCategoryId, type ArchiveCategory, type Document, type Theme } from "../documents"
+import type { ArchiveRole } from "../lib/access"
 
 type ArchiveState = {
   today: string
   displayName: string
+  role: ArchiveRole
   theme: Theme
   toggleTheme: () => void
   documents: Document[]
@@ -17,15 +19,17 @@ type ArchiveState = {
 
 const ArchiveContext = createContext<ArchiveState | null>(null)
 
-export function ArchiveProvider({ children, initialDocuments, initialTheme, today, displayName }: {
+export function ArchiveProvider({ children, initialDocuments, initialCategories, initialTheme, today, displayName, role }: {
   children: ReactNode
   initialDocuments: Document[]
+  initialCategories: ArchiveCategory[]
   initialTheme: Theme
   today: string
   displayName: string
+  role: ArchiveRole
 }) {
   const [documents, setDocuments] = useState(initialDocuments)
-  const [categories, setCategories] = useState<ArchiveCategory[]>([...initialCategories])
+  const [categories, setCategories] = useState(initialCategories)
   const [theme, setTheme] = useState(initialTheme)
 
   function toggleTheme() {
@@ -37,8 +41,9 @@ export function ArchiveProvider({ children, initialDocuments, initialTheme, toda
 
   return (
     <ArchiveContext.Provider value={{
-      today, displayName, theme, toggleTheme, documents, setDocuments, categories, setCategories,
-      categoryName: (id) => categories.find((category) => category.id === id)?.label ?? "ยังไม่จัดหมวด",
+      today, displayName, role, theme, toggleTheme, documents, setDocuments, categories, setCategories,
+      categoryName: (id) => categories.find((category) => category.id === id)?.label ??
+        categories.find((category) => category.id === uncategorizedCategoryId)?.label ?? "ยังไม่จัดหมวด",
     }}>
       {children}
     </ArchiveContext.Provider>

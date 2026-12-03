@@ -5,7 +5,7 @@ import type { ReadableStream as NodeReadableStream } from "node:stream/web"
 import busboy from "busboy"
 import { SaxesParser } from "saxes"
 import { fromBuffer, type Entry, type ZipFile } from "yauzl"
-import { categories, isDocumentId, maxDocumentBytes, maxPdfPages } from "../documents"
+import { isDocumentId, maxDocumentBytes, maxPdfPages, uncategorizedCategoryId } from "../documents"
 
 const maxRequestBytes = maxDocumentBytes + 64 * 1024
 const maxXmlBytes = 32 * 1024 * 1024
@@ -223,10 +223,10 @@ export async function readDocumentUpload(request: Request) {
 
   const id = fields.get("id") ?? ""
   const title = fields.get("title")?.trim() ?? ""
-  const category = fields.get("category") ?? "uncategorized"
+  const category = fields.get("category") ?? uncategorizedCategoryId
   const dueOn = fields.get("dueOn") || null
   if (!isDocumentId(id) || !title || title.length > 200 || /[\x00-\x1f\x7f]/.test(title) ||
-      !categories.some((item) => item.id === category)) {
+      !/^[a-z0-9-]{1,64}$/.test(category)) {
     throw new UploadError("ตรวจสอบชื่อและหมวดหมู่เอกสาร", 422)
   }
   if (dueOn && (!/^[1-9]\d{3}-\d{2}-\d{2}$/.test(dueOn) || !Number.isFinite(Date.parse(dueOn)) ||

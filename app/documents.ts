@@ -1,12 +1,6 @@
-export const categories = [
-  { id: "home", label: "บ้าน" },
-  { id: "car", label: "รถยนต์" },
-  { id: "finance", label: "การเงิน" },
-  { id: "health", label: "สุขภาพ" },
-  { id: "uncategorized", label: "ยังไม่จัดหมวด" },
-] as const
-
 export type ArchiveCategory = { id: string; label: string }
+export const uncategorizedCategoryId = "uncategorized"
+export const maxCategoryNameLength = 80
 export type FileType = "PDF" | "DOCX"
 export type Theme = "light" | "dark"
 export const maxDocumentBytes = 25 * 1024 * 1024
