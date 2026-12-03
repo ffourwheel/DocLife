@@ -27,6 +27,7 @@ try {
       object_key text NOT NULL UNIQUE,
       fingerprint text NOT NULL,
       title text NOT NULL,
+      note text,
       filename text NOT NULL,
       type text NOT NULL CHECK (type IN ('PDF', 'DOCX')),
       category text NOT NULL,
@@ -40,6 +41,7 @@ try {
       CHECK ((type = 'PDF' AND page_count IS NOT NULL AND page_count BETWEEN 1 AND 100)
         OR (type = 'DOCX' AND page_count IS NULL))
     )`)
+    await connection.query("ALTER TABLE archive_documents ADD COLUMN IF NOT EXISTS note text")
     await connection.query(`CREATE INDEX IF NOT EXISTS archive_documents_pending_idx
       ON archive_documents (upload_started_at) WHERE ready_at IS NULL`)
     await connection.query(`CREATE INDEX IF NOT EXISTS archive_documents_ready_idx

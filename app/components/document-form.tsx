@@ -2,7 +2,7 @@
 
 import { Plus, Upload, X } from "lucide-react"
 import { useRef, useState } from "react"
-import { maxDocumentBytes, maxPdfPages, uncategorizedCategoryId, type Document } from "../documents"
+import { maxDocumentBytes, maxDocumentTitleLength, maxPdfPages, uncategorizedCategoryId, type Document } from "../documents"
 import { useArchive } from "./archive-provider"
 import { CategoryForm } from "./category-form"
 import { CategorySelect, fileSize } from "./document-controls"
@@ -92,7 +92,7 @@ export function DocumentForm({ onClose, onUploaded }: { onClose: () => void; onU
           <span><strong>{file.name}</strong><small>{fileSize(file.size)}</small></span>
           <button className="icon-button" type="button" aria-label="นำไฟล์ออก" disabled={uploading} onClick={() => setFile(undefined)}><X size={18} /></button>
         </div>}
-        <label className="field">ชื่อเอกสาร <input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={200} required disabled={uploading} /></label>
+        <label className="field">ชื่อเอกสาร <input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={maxDocumentTitleLength} required disabled={uploading} /></label>
         <div className="field">
           <span>หมวดหมู่</span>
           <div className="upload-category-controls">

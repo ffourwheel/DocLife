@@ -99,7 +99,7 @@ export function DocumentLibrary() {
   const results = term ? [...entries].sort((left, right) =>
     Number(matchesQuery({ ...right, excerpt: undefined, note: undefined }, term)) -
     Number(matchesQuery({ ...left, excerpt: undefined, note: undefined }, term))) : entries
-  const filters = [{ id: "", label: "ทุกหมวดหมู่" }, ...categories.filter((entry) => entry.id !== "uncategorized" || documents.some((document) => document.category === entry.id))]
+  const filters = [{ id: "", label: "ทุกหมวดหมู่" }, ...categories]
 
   function clearFilters() {
     setQuery("")

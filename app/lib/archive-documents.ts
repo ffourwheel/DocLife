@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 import type { PoolClient } from "pg"
 import { bangkokDate, documentFileUrl, type Document, type FileType } from "../documents"
-import type { ArchiveUser } from "./access"
+import type { ArchiveRole, ArchiveUser } from "./access"
 import { getDatabase } from "./auth"
 import { UploadError, type readDocumentUpload } from "./document-upload"
 import { getObjectStorage, removeOriginal, storeOriginal } from "./object-storage"
@@ -11,23 +11,26 @@ type ArchiveRow = {
   id: string
   type: FileType
   title: string
+  note: string | null
   filename: string
   category: string
   size: number
-  object_key: string
   uploader_name: string
+  uploader_id: string
   due_on: string | null
   page_count: number | null
   ready_at: Date | null
 }
 
-const fields = "id, type, title, filename, category, size, object_key, uploader_name, due_on::text, page_count, ready_at"
+const fields = "id, type, title, note, filename, category, size, uploader_id, uploader_name, due_on::text, page_count, ready_at"
 
-function toDocument(row: ArchiveRow): Document {
+function toDocument(row: ArchiveRow, canEdit: boolean): Document {
   return {
     id: row.id,
     type: row.type,
     title: row.title,
+    note: row.note ?? undefined,
+    canEdit,
     filename: row.filename,
     category: row.category,
     size: row.size,
@@ -39,15 +42,48 @@ function toDocument(row: ArchiveRow): Document {
   }
 }
 
-export async function listArchiveDocuments() {
+export async function listArchiveDocuments(userId: string, role: ArchiveRole) {
   const { rows } = await getDatabase().query<ArchiveRow>(
     `SELECT ${fields} FROM archive_documents WHERE ready_at IS NOT NULL ORDER BY ready_at DESC, id DESC`,
   )
-  return rows.map(toDocument)
+  return rows.map((row) => toDocument(row, role === "admin" || row.uploader_id === userId))
+}
+
+export class DocumentEditError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message)
+  }
+}
+
+export async function updateArchiveDocument(
+  id: string,
+  userId: string,
+  role: ArchiveRole,
+  changes: { title?: string; category?: string; note?: string },
+) {
+  const database = getDatabase()
+  const { rows: [updated] } = await database.query<ArchiveRow>(
+    `UPDATE archive_documents
+     SET title = COALESCE($4, title), category = COALESCE($5, category),
+         note = CASE WHEN $6::text IS NULL THEN note ELSE NULLIF($6, '') END
+     WHERE id = $1 AND ready_at IS NOT NULL AND ($3::boolean OR uploader_id = $2)
+     RETURNING ${fields}`,
+    [id, userId, role === "admin", changes.title, changes.category, changes.note],
+  ).catch((error) => {
+    if (error?.code === "23503" && error.constraint === "archive_documents_category_fk") {
+      throw new DocumentEditError("หมวดหมู่นี้ไม่มีแล้ว กรุณาเลือกหมวดหมู่ใหม่", 422)
+    }
+    throw error
+  })
+
+  if (updated) return toDocument(updated, true)
+  const { rowCount } = await database.query("SELECT 1 FROM archive_documents WHERE id = $1 AND ready_at IS NOT NULL", [id])
+  if (rowCount) throw new DocumentEditError("บัญชีนี้ไม่มีสิทธิ์แก้ไขเอกสารนี้", 403)
+  throw new DocumentEditError("ไม่พบเอกสาร", 404)
 }
 
 export async function findOriginal(id: string) {
-  const { rows } = await getDatabase().query<Pick<ArchiveRow, "object_key" | "filename" | "type" | "size">>(
+  const { rows } = await getDatabase().query<Pick<ArchiveRow, "filename" | "type" | "size"> & { object_key: string }>(
     "SELECT object_key, filename, type, size FROM archive_documents WHERE id = $1 AND ready_at IS NOT NULL",
     [id],
   )
@@ -131,13 +167,13 @@ export async function saveArchiveDocument(upload: Upload, user: ArchiveUser) {
         [id, user.id, fingerprint],
       )
       if (!entry) throw new UploadError("อัปโหลดไม่สำเร็จ กรุณาลองอีกครั้ง", 409)
-      if (entry.ready_at) return { document: toDocument(entry), created: false }
+      if (entry.ready_at) return { document: toDocument(entry, true), created: false }
       await storeOriginal(key, type, bytes)
       uploaded = true
       const { rows: [ready] } = await connection.query<ArchiveRow>(
         `UPDATE archive_documents SET ready_at = now() WHERE id = $1 RETURNING ${fields}`, [id],
       )
-      return { document: toDocument(ready), created: true }
+      return { document: toDocument(ready, true), created: true }
     })
   } catch (error) {
     if (uploaded) {

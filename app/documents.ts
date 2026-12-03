@@ -5,6 +5,16 @@ export type FileType = "PDF" | "DOCX"
 export type Theme = "light" | "dark"
 export const maxDocumentBytes = 25 * 1024 * 1024
 export const maxPdfPages = 100
+export const maxDocumentTitleLength = 200
+export const maxDocumentNoteLength = 2000
+
+export function isDocumentTitle(value: string) {
+  return value.length > 0 && value.length <= maxDocumentTitleLength && !/[\x00-\x1f\x7f]/.test(value)
+}
+
+export function isArchiveCategoryId(value: string) {
+  return /^[a-z0-9-]{1,64}$/.test(value)
+}
 
 export function isDocumentId(value: string) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value)
@@ -28,6 +38,7 @@ export type Document = {
   uploadedBy?: string
   size?: number
   note?: string
+  canEdit: boolean
   position?: number
   pageCount?: number
 }

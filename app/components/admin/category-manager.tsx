@@ -44,7 +44,7 @@ export function CategoryManager() {
   }
 
   return (
-    <>
+    <section className="category-management">
       <PageHeading title="จัดการหมวดหมู่"><Button onClick={() => setForm("add")}><Plus size={22} />เพิ่มหมวดหมู่</Button></PageHeading>
       <AdminTable columns={["หมวดหมู่", "จำนวนเอกสาร", "การจัดการ"]} empty={categories.length === 0}>
         {categories.map((entry) => <tr key={entry.id}>
@@ -61,6 +61,6 @@ export function CategoryManager() {
         onClose={() => setRemoving(undefined)} onConfirm={() => remove(removing)} busy={deleting} error={error}>
         เอกสาร {counts.get(removing.id) ?? 0} รายการใน “{removing.label}” จะย้ายไป “ยังไม่จัดหมวด”
       </ConfirmDialog>}
-    </>
+    </section>
   )
 }

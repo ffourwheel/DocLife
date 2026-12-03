@@ -1,12 +1,13 @@
 "use client"
 
-import { CalendarDays, ChevronRight, Database, Download, FileText, House, Search, Tag, UserRound, type LucideIcon } from "lucide-react"
+import { CalendarDays, ChevronRight, Database, Download, FileText, House, Pencil, Search, Tag, UserRound, type LucideIcon } from "lucide-react"
 import Link from "next/link"
-import type { ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import { formatDate, type Document } from "../documents"
 import { useArchive } from "./archive-provider"
 import { fileSize, IndexStatus } from "./document-controls"
-import { Badge, EmptyState, PageHeading } from "./ui"
+import { DocumentEditForm } from "./document-edit-form"
+import { Badge, Button, EmptyState, PageHeading } from "./ui"
 
 function DocumentViewer({ entry, position }: { entry: Document; position?: number }) {
   if (entry.type === "DOCX") {
@@ -37,7 +38,7 @@ function DocumentInfo({ entry }: { entry: Document }) {
           <InfoRow icon={CalendarDays} name="วันที่อัปโหลด">{formatDate(entry.addedOn)}</InfoRow>
           <InfoRow icon={CalendarDays} name="ครบกำหนด">{entry.dueOn ? formatDate(entry.dueOn) : "—"}</InfoRow>
           <InfoRow icon={Search} name="สถานะการอ่าน"><IndexStatus entry={entry} /></InfoRow>
-          {entry.note && <InfoRow icon={FileText} name="หมายเหตุ">{entry.note}</InfoRow>}
+          {entry.note && <InfoRow icon={FileText} name="หมายเหตุ"><span className="document-note">{entry.note}</span></InfoRow>}
         </dl>
       </section>
       {entry.excerpt && <section className="card info-panel"><h2>ข้อความที่พบ</h2><div className="excerpt-box">
@@ -50,6 +51,7 @@ function DocumentInfo({ entry }: { entry: Document }) {
 
 export function DocumentDetails({ id, position }: { id: string; position?: number }) {
   const { documents } = useArchive()
+  const [editing, setEditing] = useState(false)
   const entry = documents.find((item) => item.id === id)
 
   if (!entry) return <><PageHeading title="ไม่พบเอกสาร" /><EmptyState><Link className="text-link" href="/">กลับไปยังคลังเอกสาร</Link></EmptyState></>
@@ -58,9 +60,11 @@ export function DocumentDetails({ id, position }: { id: string; position?: numbe
     <>
       <nav className="breadcrumb" aria-label="เส้นทาง"><Link href="/"><House size={19} /><ChevronRight size={16} />คลังเอกสาร</Link></nav>
       <PageHeading title={entry.title}>
+        {entry.canEdit && <Button variant="secondary" className="document-edit-button" onClick={() => setEditing(true)}><Pencil size={19} />แก้ไขข้อมูล</Button>}
         <a className="button button-primary" href={entry.fileUrl + "?download=1"}><Download size={19} />ดาวน์โหลด</a>
       </PageHeading>
       <div className="detail-columns"><DocumentViewer entry={entry} position={position} /><DocumentInfo entry={entry} /></div>
+      {entry.canEdit && editing && <DocumentEditForm entry={entry} onClose={() => setEditing(false)} />}
     </>
   )
 }

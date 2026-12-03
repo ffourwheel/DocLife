@@ -222,6 +222,7 @@ mark { background: #fff09b; color: #382e08; border-radius: 3px; padding-inline: 
 .select-wrap > svg { position: absolute; top: 50%; right: 12px; transform: translateY(-50%); pointer-events: none; color: var(--muted); }
 .library-controls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(145px, 34%); gap: 19px; margin-bottom: 36px; }
 .library-controls > .search-input { grid-column: 1 / -1; min-height: 53px; font-size: 19px; }
+.library-controls:not(.is-searching) > .select-wrap { align-self: start; }
 .library-controls.is-searching { grid-template-columns: minmax(0, 1fr) minmax(135px, 20%) minmax(115px, 18%); margin-bottom: 20px; }
 .library-controls.is-searching > .search-input { grid-column: auto; }
 .filter-chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -339,6 +340,8 @@ mark { background: #fff09b; color: #382e08; border-radius: 3px; padding-inline: 
 .breadcrumb a { display: inline-flex; align-items: center; gap: 9px; color: var(--muted); }
 .breadcrumb a:hover { color: var(--brand-strong); }
 .detail-columns { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); align-items: start; gap: 16px; }
+.document-edit-button { border-color: var(--brand); color: var(--teal-text); }
+.document-note { white-space: pre-wrap; }
 .viewer { overflow: hidden; }
 .native-pdf { width: 100%; min-height: 590px; border: 0; }
 .document-info { display: grid; gap: 15px; }
@@ -386,6 +389,12 @@ mark { background: #fff09b; color: #382e08; border-radius: 3px; padding-inline: 
 .category-folder[data-category="car"] { color: #4a9ad5; }
 .category-folder[data-category="finance"] { color: #69ad7f; }
 .category-folder[data-category="health"] { color: #ad82ca; }
+.category-management .admin-table :is(th, td):nth-child(2) { width: 32%; text-align: center; }
+.category-management .admin-table :is(th, td):last-child { width: 22%; }
+.category-management .admin-table td { padding-block: 16px; }
+.category-management .admin-table tr:has(.row-dropdown:popover-open) { background: var(--teal-bg); }
+.category-management .row-menu .icon-button { background: transparent; border-color: transparent; }
+.category-management .row-menu :is(.icon-button:hover, .icon-button:has(+ .row-dropdown:popover-open)) { background: var(--teal-bg); }
 
 .sign-in { display: grid; grid-template-columns: 1fr 1fr; min-height: 100dvh; color: var(--ink); }
 .sign-in-hero {
