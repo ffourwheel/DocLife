@@ -67,7 +67,9 @@ curl.exe -i http://localhost:3000/api/admin/members
 
 เมื่อรัน `docker compose up -d --build --wait` ตามขั้นตอนด้านบน บริการ `r2-local` จะเปิด bucket จำลอง `doclife-local` ให้เว็บผ่าน S3 บน loopback ภายใน Docker และเก็บไฟล์ใน volume `r2-local-data` ตรวจว่า Wrangler แสดงสถานะพร้อมใช้งานด้วย `docker compose logs r2-local` การเริ่มครั้งแรกต้องดาวน์โหลด Wrangler
 
-สำหรับการรันเว็บและ PostgreSQL โดยตรง ให้ติดตั้ง Poppler และตรวจว่า `pdfinfo -v` ทำงานได้ รัน `npm run db:setup` อีกครั้งถ้าใช้ฐานข้อมูลจาก Issue ก่อนหน้า จากนั้นเปิดเทอร์มินัลแยกเพื่อรัน R2 จำลองและใช้ค่า `R2_*` ตาม `.env.example` [Cloudflare R2 local development](https://developers.cloudflare.com/r2/local-development/#serve-buckets-over-the-s3-api)
+สำหรับการรันเว็บและ PostgreSQL โดยตรง ให้ติดตั้ง Poppler และตรวจว่า `pdfinfo -v` กับ `pdftotext -v` ทำงานได้ รัน `npm run db:setup` อีกครั้งถ้าใช้ฐานข้อมูลจาก Issue ก่อนหน้า เพื่อสร้างคิวและจัดคิวอ่านไฟล์เดิม จากนั้นเปิดเทอร์มินัลแยกเพื่อรัน R2 จำลองและใช้ค่า `R2_*` ตาม `.env.example` [Cloudflare R2 local development](https://developers.cloudflare.com/r2/local-development/#serve-buckets-over-the-s3-api)
+
+ระหว่างที่เว็บรันอยู่ worker จะอ่านเอกสารในคิวเบื้องหลัง เอกสารใหม่ค้นจากชื่อได้หลังอัปโหลด และผลจากเนื้อหาจะปรากฏเมื่ออ่านเสร็จ
 
 ```powershell
 npx --yes wrangler@4.168.0 dev --config scripts/r2-local/wrangler.toml --ip 127.0.0.1 --port 8787 --persist-to .wrangler/state

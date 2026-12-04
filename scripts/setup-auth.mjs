@@ -46,6 +46,33 @@ try {
       ON archive_documents (upload_started_at) WHERE ready_at IS NULL`)
     await connection.query(`CREATE INDEX IF NOT EXISTS archive_documents_ready_idx
       ON archive_documents (ready_at DESC, id DESC) WHERE ready_at IS NOT NULL`)
+    await connection.query(`ALTER TABLE archive_documents
+      ADD COLUMN IF NOT EXISTS index_status text NOT NULL DEFAULT 'pending'
+        CHECK (index_status IN ('pending', 'indexed', 'partial', 'name-only', 'failed')),
+      ADD COLUMN IF NOT EXISTS index_error text
+        CHECK (index_error IN ('storage', 'unreadable', 'limit', 'interrupted', 'processor')),
+      ADD COLUMN IF NOT EXISTS unreadable_pages integer CHECK (unreadable_pages BETWEEN 0 AND 100)`)
+    await connection.query(`CREATE TABLE IF NOT EXISTS index_jobs (
+      document_id uuid PRIMARY KEY REFERENCES archive_documents(id) ON DELETE CASCADE,
+      attempts integer NOT NULL DEFAULT 0,
+      lease_token uuid,
+      run_after timestamptz NOT NULL DEFAULT now()
+    )`)
+    await connection.query(`CREATE INDEX IF NOT EXISTS index_jobs_due_idx ON index_jobs(run_after, document_id)`)
+    await connection.query(`CREATE TABLE IF NOT EXISTS archive_document_locations (
+      document_id uuid NOT NULL REFERENCES archive_documents(id) ON DELETE CASCADE,
+      position integer NOT NULL CHECK (position > 0),
+      label text NOT NULL,
+      heading text,
+      text text NOT NULL,
+      terms text[] NOT NULL,
+      PRIMARY KEY (document_id, position)
+    )`)
+    await connection.query(`CREATE INDEX IF NOT EXISTS archive_document_locations_terms_idx
+      ON archive_document_locations USING gin(terms)`)
+    await connection.query(`INSERT INTO index_jobs(document_id)
+      SELECT id FROM archive_documents WHERE ready_at IS NOT NULL AND index_status = 'pending'
+      FOR UPDATE ON CONFLICT (document_id) DO NOTHING`)
     await connection.query(`CREATE TABLE IF NOT EXISTS archive_document_deletions (
       id uuid PRIMARY KEY,
       object_key text,

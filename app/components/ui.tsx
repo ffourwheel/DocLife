@@ -25,16 +25,17 @@ export function Select({ children, label, ...props }: SelectHTMLAttributes<HTMLS
   return <span className="select-wrap"><select aria-label={label} {...props}>{children}</select><ChevronDown aria-hidden="true" size={16} /></span>
 }
 
-export function SearchInput({ value, onChange, placeholder, onSubmit }: {
+export function SearchInput({ value, onChange, placeholder, onSubmit, maxLength }: {
   value: string
   onChange: (value: string) => void
   placeholder: string
   onSubmit?: () => void
+  maxLength?: number
 }) {
   const field = (
     <>
       {!value && <Search className="search-icon" aria-hidden="true" size={23} />}
-      <input type="search" value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} aria-label={placeholder} />
+      <input type="search" value={value} maxLength={maxLength} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} aria-label={placeholder} />
       {value && <button type="button" className="icon-button search-clear" aria-label="ล้างคำค้น" onClick={() => onChange("")}><X size={18} /></button>}
       {value && onSubmit && <button className="search-submit" type="submit" aria-label="ค้นหา"><Search size={20} /></button>}
     </>

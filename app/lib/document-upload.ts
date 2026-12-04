@@ -3,7 +3,7 @@ import { Readable, Transform } from "node:stream"
 import { pipeline } from "node:stream/promises"
 import type { ReadableStream as NodeReadableStream } from "node:stream/web"
 import busboy from "busboy"
-import { SaxesParser } from "saxes"
+import { SaxesParser, type SaxesTagNS } from "saxes"
 import { fromBuffer, type Entry, type ZipFile } from "yauzl"
 import { isArchiveCategoryId, isDocumentId, isDocumentTitle, maxDocumentBytes, maxPdfPages, uncategorizedCategoryId } from "../documents"
 
@@ -13,7 +13,7 @@ const officeDocumentRelationship = new Set([
   "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument",
   "http://purl.oclc.org/ooxml/officeDocument/relationships/officeDocument",
 ])
-const wordNamespaces = new Set([
+export const wordNamespaces = new Set([
   "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
   "http://purl.oclc.org/ooxml/wordprocessingml/main",
 ])
@@ -163,7 +163,11 @@ async function parseXml(zip: ZipFile, entry: Entry | undefined, parser: SaxesPar
   parser.write(decoder.decode()).close()
 }
 
-async function validateDocx(bytes: Buffer) {
+export async function readDocx(bytes: Buffer, handlers?: {
+  open: (tag: SaxesTagNS) => void
+  close: (tag: SaxesTagNS) => void
+  text: (value: string) => void
+}) {
   const zip = await openZip(bytes)
   try {
     const entries = await zipEntries(zip)
@@ -201,11 +205,19 @@ async function validateDocx(bytes: Buffer) {
 
     const word = new SaxesParser({ xmlns: true })
     let isDocumentRoot = false
-    word.on("opentag", ({ uri, local }) => {
-      if (isDocumentRoot) return
-      if (local !== "document" || !wordNamespaces.has(uri)) throw new Error("Invalid DOCX root")
-      isDocumentRoot = true
+    word.on("opentag", (tag) => {
+      const { uri, local } = tag
+      if (!isDocumentRoot) {
+        if (local !== "document" || !wordNamespaces.has(uri)) throw new Error("Invalid DOCX root")
+        isDocumentRoot = true
+      }
+      handlers?.open(tag)
     })
+    if (handlers) {
+      word.on("closetag", handlers.close)
+      word.on("text", handlers.text)
+      word.on("cdata", handlers.text)
+    }
     await parseXml(zip, entries.get(documentPart), word, maxXmlBytes)
   } finally {
     zip.close()
@@ -237,7 +249,7 @@ export async function readDocumentUpload(request: Request) {
     return { id, title, category, dueOn, filename, bytes, type: "PDF" as const, pageCount: await pdfPageCount(bytes) }
   }
   try {
-    await validateDocx(bytes)
+    await readDocx(bytes)
   } catch {
     throw new UploadError("เนื้อหาไฟล์ไม่ใช่ DOCX ที่อ่านได้ หรือส่วนประกอบเอกสารมีขนาดเกินกำหนด", 422)
   }

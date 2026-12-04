@@ -3,7 +3,7 @@
 import { CarFront, CircleDollarSign, FileText, HeartPulse, House, Tag } from "lucide-react"
 import { useArchive } from "./archive-provider"
 import { Badge, Select } from "./ui"
-import type { Document, FileType } from "../documents"
+import { indexStatusLabel, type Document, type FileType } from "../documents"
 
 const categoryIcons = { home: House, car: CarFront, finance: CircleDollarSign, health: HeartPulse, uncategorized: FileText }
 
@@ -33,7 +33,8 @@ export function FileTypeSelect({ value, onChange }: { value: string; onChange: (
 }
 
 export function IndexStatus({ entry }: { entry: Document }) {
-  return entry.excerpt ? <Badge tone="success">ค้นเนื้อหาได้</Badge> : <Badge tone="info">ค้นได้เฉพาะชื่อ</Badge>
+  const tones = { pending: "info", indexed: "success", partial: "warning", "name-only": "info", failed: "danger" } as const
+  return <Badge tone={tones[entry.indexStatus]}>{indexStatusLabel[entry.indexStatus]}</Badge>
 }
 
 export function fileSize(bytes?: number) {

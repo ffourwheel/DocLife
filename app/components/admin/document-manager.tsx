@@ -3,7 +3,7 @@
 import { Pencil, Trash2 } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"
-import { formatDate, matchesQuery, type Document, type FileType } from "../../documents"
+import { formatDate, indexStatusLabel, matchesQuery, type Document, type FileType } from "../../documents"
 import { useArchive } from "../archive-provider"
 import { CategorySelect, FileTypeSelect, IndexStatus } from "../document-controls"
 import { DocumentEditForm } from "../document-edit-form"
@@ -23,7 +23,7 @@ export function DocumentManager() {
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState("")
   const results = documents.filter((entry) => (!category || entry.category === category) && (!type || entry.type === type)
-    && (!status || status === (entry.excerpt ? "indexed" : "name-only")) && matchesQuery(entry, query))
+    && (!status || status === entry.indexStatus) && matchesQuery(entry, query))
 
   async function remove(entry: Document) {
     if (deleting) return
@@ -58,7 +58,8 @@ export function DocumentManager() {
           <CategorySelect value={category} onChange={setCategory} all />
           <FileTypeSelect value={type} onChange={setType} />
           <Select label="สถานะเอกสาร" value={status} onChange={(event) => setStatus(event.target.value)}>
-            <option value="">ทุกสถานะ</option><option value="indexed">ค้นเนื้อหาได้</option><option value="name-only">ค้นได้เฉพาะชื่อ</option>
+            <option value="">ทุกสถานะ</option>
+            {Object.entries(indexStatusLabel).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
           </Select>
         </div>
         <AdminTable columns={["ชื่อเอกสาร", "หมวดหมู่", "ผู้เพิ่ม", "วันครบกำหนด", "สถานะ", "การจัดการ"]} empty={results.length === 0}>

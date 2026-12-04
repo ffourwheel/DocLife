@@ -1,7 +1,7 @@
 "use client"
 
-import { createContext, useContext, useState, type ReactNode } from "react"
-import { uncategorizedCategoryId, type ArchiveCategory, type Document, type Theme } from "../documents"
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react"
+import { uncategorizedCategoryId, type ArchiveCategory, type Document, type DocumentIndex, type Theme } from "../documents"
 import type { ArchiveRole } from "../lib/access"
 
 type ArchiveState = {
@@ -31,6 +31,42 @@ export function ArchiveProvider({ children, initialDocuments, initialCategories,
   const [documents, setDocuments] = useState(initialDocuments)
   const [categories, setCategories] = useState(initialCategories)
   const [theme, setTheme] = useState(initialTheme)
+  const hasPendingIndex = documents.some(({ indexStatus }) => indexStatus === "pending")
+
+  useEffect(() => {
+    if (!hasPendingIndex) return
+    const controller = new AbortController()
+    let timer: ReturnType<typeof setTimeout>
+    async function refreshIndexStates() {
+      try {
+        const response = await fetch("/api/documents", { signal: controller.signal })
+        if (response.status === 401 || response.status === 403) {
+          window.location.assign(response.status === 401 ? "/login" : "/access-denied")
+          return
+        }
+        if (response.ok) {
+          const { states }: { states: (DocumentIndex & { id: string })[] } = await response.json()
+          const byId = new Map(states.map((state) => [state.id, state]))
+          setDocuments((current) => {
+            let changed = false
+            const next = current.map((entry) => {
+              const state = byId.get(entry.id)
+              if (entry.indexStatus !== "pending" || !state || state.indexStatus === "pending") return entry
+              changed = true
+              return { ...entry, ...state }
+            })
+            return changed ? next : current
+          })
+        }
+      } catch {
+        // Temporary connection failures can be retried on the next poll.
+      } finally {
+        if (!controller.signal.aborted) timer = setTimeout(refreshIndexStates, 2_500)
+      }
+    }
+    timer = setTimeout(refreshIndexStates, 2_500)
+    return () => { controller.abort(); clearTimeout(timer) }
+  }, [hasPendingIndex])
 
   function toggleTheme() {
     const nextTheme = theme === "light" ? "dark" : "light"

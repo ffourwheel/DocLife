@@ -1,12 +1,24 @@
 import { after } from "next/server"
 import { readArchiveAccess } from "../../lib/access"
-import { cleanStaleUploads, saveArchiveDocument } from "../../lib/archive-documents"
+import { cleanStaleUploads, listArchiveIndexStates, saveArchiveDocument } from "../../lib/archive-documents"
 import { readDocumentUpload, UploadError } from "../../lib/document-upload"
 
 export const runtime = "nodejs"
 
 function reply(body: object, status: number) {
   return Response.json(body, { status, headers: { "Cache-Control": "private, no-store" } })
+}
+
+export async function GET(request: Request) {
+  try {
+    const access = await readArchiveAccess(request.headers)
+    if (access.status === "signed-out") return reply({ error: "กรุณาเข้าสู่ระบบอีกครั้ง" }, 401)
+    if (access.status !== "allowed") return reply({ error: "บัญชีนี้ไม่มีสิทธิ์เปิดเอกสาร" }, 403)
+    return reply({ states: await listArchiveIndexStates() }, 200)
+  } catch (error) {
+    console.error("DocLife could not read index statuses", error)
+    return reply({ error: "ตรวจสอบสถานะเอกสารไม่สำเร็จ" }, 503)
+  }
 }
 
 export async function POST(request: Request) {

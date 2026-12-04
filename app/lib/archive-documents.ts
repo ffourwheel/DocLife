@@ -1,13 +1,15 @@
 import { createHash } from "node:crypto"
 import type { PoolClient } from "pg"
-import { bangkokDate, documentFileUrl, type Document, type FileType } from "../documents"
+import { documentSearchTerms, parseDocumentQuery, searchSnippet } from "../document-search"
+import { bangkokDate, documentFileUrl, type Document, type DocumentLocation, type DocumentSearchResult, type FileType, type IndexError, type IndexStatus } from "../documents"
 import type { ArchiveRole, ArchiveUser } from "./access"
 import { getDatabase } from "./auth"
 import { UploadError, type readDocumentUpload } from "./document-upload"
 import { getObjectStorage, removeOriginal, storeOriginal } from "./object-storage"
 
 type Upload = Awaited<ReturnType<typeof readDocumentUpload>>
-type ArchiveRow = {
+type IndexRow = { index_status: IndexStatus; index_error: IndexError | null; unreadable_pages: number | null }
+type ArchiveRow = IndexRow & {
   id: string
   type: FileType
   title: string
@@ -22,7 +24,16 @@ type ArchiveRow = {
   ready_at: Date | null
 }
 
-const fields = "id, type, title, note, filename, category, size, uploader_id, uploader_name, due_on::text, page_count, ready_at"
+const indexFields = "index_status, index_error, unreadable_pages"
+const fields = `id, type, title, note, filename, category, size, uploader_id, uploader_name, due_on::text, page_count, ready_at, ${indexFields}`
+
+function indexState(row: IndexRow) {
+  return {
+    indexStatus: row.index_status,
+    indexError: row.index_error ?? undefined,
+    unreadablePages: row.unreadable_pages ?? undefined,
+  }
+}
 
 function toDocument(row: ArchiveRow, canEdit: boolean): Document {
   return {
@@ -39,6 +50,7 @@ function toDocument(row: ArchiveRow, canEdit: boolean): Document {
     dueOn: row.due_on ?? undefined,
     pageCount: row.page_count ?? undefined,
     fileUrl: documentFileUrl(row.id),
+    ...indexState(row),
   }
 }
 
@@ -47,6 +59,68 @@ export async function listArchiveDocuments(userId: string, role: ArchiveRole) {
     `SELECT ${fields} FROM archive_documents WHERE ready_at IS NOT NULL ORDER BY ready_at DESC, id DESC`,
   )
   return rows.map((row) => toDocument(row, role === "admin" || row.uploader_id === userId))
+}
+
+export async function listArchiveIndexStates() {
+  const { rows } = await getDatabase().query<IndexRow & { id: string }>(
+    `SELECT id, ${indexFields} FROM archive_documents WHERE ready_at IS NOT NULL`,
+  )
+  return rows.map((row) => ({ id: row.id, ...indexState(row) }))
+}
+
+export async function searchArchiveDocuments(user: ArchiveUser, role: ArchiveRole, query: string, category: string, type: FileType | "") {
+  const { terms, reference } = parseDocumentQuery(query)
+  if (!terms.length) return []
+
+  const { rows } = await getDatabase().query<ArchiveRow & {
+    position: number | null; label: string | null; heading: string | null; text: string | null; exact_reference: boolean | null
+  }>(
+    `WITH matches AS (
+      SELECT DISTINCT ON (location.document_id) location.document_id, position, label, heading, text,
+             $2::text = ANY(terms) AS exact_reference
+      FROM archive_document_locations location
+      JOIN archive_documents document ON document.id = location.document_id
+      WHERE location.terms @> $1::text[] AND document.ready_at IS NOT NULL
+        AND ($3 = '' OR document.category = $3) AND ($4 = '' OR document.type = $4)
+      ORDER BY location.document_id, exact_reference DESC NULLS LAST, position
+    )
+    SELECT ${fields}, position, label, heading, matches.text, exact_reference
+    FROM archive_documents LEFT JOIN matches ON matches.document_id = archive_documents.id
+    WHERE ready_at IS NOT NULL AND ($3 = '' OR category = $3) AND ($4 = '' OR type = $4)
+    ORDER BY ready_at DESC, id DESC`,
+    [terms, reference ?? null, category, type],
+  )
+
+  return rows.flatMap((row) => {
+    const titleTerms = documentSearchTerms(row.title)
+    const filenameTerms = documentSearchTerms(row.filename)
+    const metadata = [...titleTerms, ...filenameTerms]
+    const metadataMatch = terms.every((term) => metadata.includes(term))
+    if (!metadataMatch && !row.text) return []
+    const exactMetadata = !!reference && metadata.includes(reference)
+    const useLocation = !!row.text && (!exactMetadata || row.exact_reference)
+    const titleMatches = reference && exactMetadata ? titleTerms.includes(reference) : terms.some((term) => titleTerms.includes(term))
+    const result: DocumentSearchResult = {
+      ...toDocument(row, role === "admin" || row.uploader_id === user.id),
+      matchText: searchSnippet(useLocation ? row.text! : titleMatches ? row.title : row.filename, query),
+      location: useLocation ? { position: row.position!, label: row.label!, heading: row.heading ?? undefined } : undefined,
+    }
+    return [{ result, rank: exactMetadata || row.exact_reference ? 0 : metadataMatch ? 1 : 2 }]
+  }).sort((a, b) => a.rank - b.rank).map(({ result }) => result)
+}
+
+export async function findDocumentLocation(id: string, position?: number) {
+  const { rows: [location] } = await getDatabase().query<DocumentLocation & { hasNext: boolean; type: FileType }>(
+    `SELECT location.position, location.label, location.heading, location.text, document.type,
+       document.type = 'DOCX' AND EXISTS (SELECT 1 FROM archive_document_locations following
+         WHERE following.document_id = location.document_id AND following.position = location.position + 1) AS "hasNext"
+     FROM archive_document_locations location JOIN archive_documents document ON document.id = location.document_id
+     WHERE document.id = $1 AND document.ready_at IS NOT NULL
+       AND (position = $2 OR ($2::integer IS NULL AND document.type = 'DOCX'))
+     ORDER BY position LIMIT 1`,
+    [id, position ?? null],
+  )
+  return location ? { ...location, heading: location.heading ?? undefined } : undefined
 }
 
 export class DocumentEditError extends Error {
@@ -90,7 +164,7 @@ export async function findOriginal(id: string) {
   return rows[0]
 }
 
-async function inTransaction<T>(operation: (connection: PoolClient) => Promise<T>) {
+export async function inTransaction<T>(operation: (connection: PoolClient) => Promise<T>) {
   const connection = await getDatabase().connect()
   let destroy = false
   try {
@@ -241,6 +315,7 @@ export async function saveArchiveDocument(upload: Upload, user: ArchiveUser) {
       const { rows: [ready] } = await connection.query<ArchiveRow>(
         `UPDATE archive_documents SET ready_at = now() WHERE id = $1 RETURNING ${fields}`, [id],
       )
+      await connection.query("INSERT INTO index_jobs (document_id) VALUES ($1)", [id])
       return { document: toDocument(ready, true), created: true }
     })
   } catch (error) {

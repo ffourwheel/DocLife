@@ -354,6 +354,12 @@ mark { background: #fff09b; color: #382e08; border-radius: 3px; padding-inline: 
 .info-row dd { overflow-wrap: anywhere; }
 .excerpt-box { border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
 .excerpt-box p { margin-top: 6px; }
+.docx-preview-navigation { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.docx-preview-navigation nav { display: flex; gap: 5px; }
+.docx-preview-navigation .button { min-height: 34px; padding: 4px 7px; }
+.docx-preview-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.index-help p { margin-top: 5px; color: var(--muted); }
+.result-copy { overflow-wrap: anywhere; }
 
 .admin-filters { display: flex; flex-wrap: wrap; gap: 9px; margin-bottom: 19px; }
 .admin-filters .search-input { flex: 2 0 min(230px, 100%); }
