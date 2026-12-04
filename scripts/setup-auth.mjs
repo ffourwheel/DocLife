@@ -46,6 +46,14 @@ try {
       ON archive_documents (upload_started_at) WHERE ready_at IS NULL`)
     await connection.query(`CREATE INDEX IF NOT EXISTS archive_documents_ready_idx
       ON archive_documents (ready_at DESC, id DESC) WHERE ready_at IS NOT NULL`)
+    await connection.query(`CREATE TABLE IF NOT EXISTS archive_document_deletions (
+      id uuid PRIMARY KEY,
+      object_key text,
+      attempts integer NOT NULL DEFAULT 0,
+      retry_at timestamptz NOT NULL DEFAULT now()
+    )`)
+    await connection.query(`CREATE INDEX IF NOT EXISTS archive_document_deletions_pending_idx
+      ON archive_document_deletions (retry_at, id) WHERE object_key IS NOT NULL`)
     await connection.query(`DO $$
       BEGIN
         IF to_regclass('archive_categories') IS NULL THEN

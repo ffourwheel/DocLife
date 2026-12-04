@@ -110,6 +110,68 @@ async function inTransaction<T>(operation: (connection: PoolClient) => Promise<T
   }
 }
 
+async function lockDocumentId(connection: PoolClient, id: string) {
+  // A retried upload and a delete must agree on whether this ID has been retired.
+  await connection.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 638571703))", [id.toLowerCase()])
+}
+
+export async function deleteArchiveDocument(id: string, confirmedTitle: string) {
+  await inTransaction(async (connection) => {
+    await lockDocumentId(connection, id)
+    const { rows: [document] } = await connection.query<{ title: string; object_key: string }>(
+      "SELECT title, object_key FROM archive_documents WHERE id = $1 AND ready_at IS NOT NULL FOR UPDATE",
+      [id],
+    )
+    if (!document) {
+      const { rowCount } = await connection.query("SELECT 1 FROM archive_document_deletions WHERE id = $1", [id])
+      if (rowCount) return // A retry after a lost response is already complete from the caller's perspective.
+      throw new DocumentEditError("ไม่พบเอกสาร", 404)
+    }
+    if (document.title !== confirmedTitle) {
+      throw new DocumentEditError("ชื่อเอกสารมีการเปลี่ยนแปลง กรุณาโหลดหน้าใหม่และยืนยันอีกครั้ง", 409)
+    }
+
+    await connection.query("INSERT INTO archive_document_deletions (id, object_key) VALUES ($1, $2)", [id, document.object_key])
+    // Document-owned rows should reference this parent with ON DELETE CASCADE.
+    await connection.query("DELETE FROM archive_documents WHERE id = $1", [id])
+  })
+}
+
+export async function cleanDeletedDocument(id: string) {
+  await inTransaction(async (connection) => {
+    const { rows: [pending] } = await connection.query<{ object_key: string }>(
+      `SELECT object_key FROM archive_document_deletions WHERE id = $1
+       AND object_key IS NOT NULL AND retry_at <= now() FOR UPDATE SKIP LOCKED`, [id],
+    )
+    if (!pending) return
+
+    try {
+      await removeOriginal(pending.object_key)
+    } catch (error) {
+      await connection.query(
+        `UPDATE archive_document_deletions SET attempts = LEAST(attempts + 1, 8),
+         retry_at = now() + LEAST(3600, 30 * (1 << attempts)) * interval '1 second' WHERE id = $1`, [id],
+      )
+      console.error("DocLife queued a deleted original for retry", id, error)
+      return
+    }
+
+    // Keep only the retired ID and scheduling fields so stale uploads cannot recreate this document.
+    await connection.query("UPDATE archive_document_deletions SET object_key = NULL WHERE id = $1", [id])
+  })
+}
+
+export async function cleanDeletedDocuments() {
+  const { rows } = await getDatabase().query<{ id: string }>(
+    `SELECT id FROM archive_document_deletions WHERE object_key IS NOT NULL AND retry_at <= now()
+     ORDER BY retry_at, id LIMIT 4`,
+  )
+  const attempts = await Promise.allSettled(rows.map(({ id }) => cleanDeletedDocument(id)))
+  for (const attempt of attempts) {
+    if (attempt.status === "rejected") console.error("DocLife could not process a document deletion", attempt.reason)
+  }
+}
+
 async function cleanUpload(id: string, staleOnly: boolean) {
   await inTransaction(async (connection) => {
     const { rows: [pending] } = await connection.query<{ object_key: string }>(
@@ -141,16 +203,22 @@ export async function saveArchiveDocument(upload: Upload, user: ArchiveUser) {
   const fingerprint = createHash("sha256").update(JSON.stringify([title, category, dueOn, filename])).update(bytes).digest("hex")
 
   // Persist the pending row before writing to storage so a crash leaves a cleanup record.
-  const registration = await getDatabase().query(
-    `INSERT INTO archive_documents (
-       id, object_key, fingerprint, title, filename, type, category, size, page_count, due_on, uploader_id, uploader_name
-     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-     ON CONFLICT (id) DO UPDATE SET upload_started_at = CASE
-       WHEN archive_documents.ready_at IS NULL THEN now() ELSE archive_documents.upload_started_at END
-     WHERE archive_documents.uploader_id = EXCLUDED.uploader_id
-       AND archive_documents.fingerprint = EXCLUDED.fingerprint`,
-    [id, key, fingerprint, title, filename, type, category, bytes.length, pageCount, dueOn, user.id, user.name.trim() || user.email],
-  ).catch((error) => {
+  const registration = await inTransaction(async (connection) => {
+    await lockDocumentId(connection, id)
+    const { rowCount } = await connection.query("SELECT 1 FROM archive_document_deletions WHERE id = $1", [id])
+    if (rowCount) throw new UploadError("เอกสารรายการนี้ถูกลบแล้ว กรุณาเลือกไฟล์ใหม่", 409)
+
+    return connection.query(
+      `INSERT INTO archive_documents (
+         id, object_key, fingerprint, title, filename, type, category, size, page_count, due_on, uploader_id, uploader_name
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+       ON CONFLICT (id) DO UPDATE SET upload_started_at = CASE
+         WHEN archive_documents.ready_at IS NULL THEN now() ELSE archive_documents.upload_started_at END
+       WHERE archive_documents.uploader_id = EXCLUDED.uploader_id
+         AND archive_documents.fingerprint = EXCLUDED.fingerprint`,
+      [id, key, fingerprint, title, filename, type, category, bytes.length, pageCount, dueOn, user.id, user.name.trim() || user.email],
+    )
+  }).catch((error) => {
     if (error?.code === "23503" && error.constraint === "archive_documents_category_fk") {
       throw new UploadError("หมวดหมู่นี้ไม่มีแล้ว กรุณาเลือกหมวดหมู่อื่น", 422)
     }

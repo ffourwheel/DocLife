@@ -1,6 +1,7 @@
+import { after } from "next/server"
 import { isArchiveCategoryId, isDocumentId, isDocumentTitle, maxDocumentNoteLength } from "../../../documents"
 import { readArchiveAccess } from "../../../lib/access"
-import { DocumentEditError, updateArchiveDocument } from "../../../lib/archive-documents"
+import { cleanDeletedDocument, deleteArchiveDocument, DocumentEditError, updateArchiveDocument } from "../../../lib/archive-documents"
 
 export const runtime = "nodejs"
 
@@ -48,5 +49,32 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if (error instanceof DocumentEditError) return reply({ error: error.message }, error.status)
     console.error("DocLife could not update document metadata", error)
     return reply({ error: "บันทึกข้อมูลเอกสารไม่สำเร็จ กรุณาลองอีกครั้ง" }, 503)
+  }
+}
+
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const access = await readArchiveAccess(request.headers)
+    if (access.status === "signed-out") return reply({ error: "กรุณาเข้าสู่ระบบอีกครั้ง" }, 401)
+    if (access.status !== "allowed" || access.role !== "admin" || request.headers.get("origin") !== new URL(process.env.BETTER_AUTH_URL!).origin) {
+      return reply({ error: "บัญชีนี้ไม่มีสิทธิ์ลบเอกสารจากหน้านี้" }, 403)
+    }
+
+    const { id } = await params
+    if (!isDocumentId(id)) return reply({ error: "ไม่พบเอกสาร" }, 404)
+    const body = await request.json().catch(() => null)
+    if (typeof body?.title !== "string" || !isDocumentTitle(body.title)) {
+      return reply({ error: "กรุณายืนยันชื่อเอกสารก่อนลบ" }, 422)
+    }
+
+    await deleteArchiveDocument(id, body.title)
+    after(async () => {
+      await cleanDeletedDocument(id).catch((error) => console.error("DocLife could not process a document deletion", error))
+    })
+    return new Response(null, { status: 204, headers: { "Cache-Control": "private, no-store" } })
+  } catch (error) {
+    if (error instanceof DocumentEditError) return reply({ error: error.message }, error.status)
+    console.error("DocLife could not delete a document", error)
+    return reply({ error: "ลบเอกสารไม่สำเร็จ กรุณาลองอีกครั้ง" }, 503)
   }
 }

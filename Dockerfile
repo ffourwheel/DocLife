@@ -14,7 +14,7 @@ RUN npm ci --no-audit --no-fund
 COPY --chown=node:node app ./app
 COPY --chown=node:node public ./public
 COPY --chown=node:node scripts ./scripts
-COPY --chown=node:node postcss.config.mjs tsconfig.json ./
+COPY --chown=node:node instrumentation.ts postcss.config.mjs tsconfig.json ./
 RUN npm run build -- --webpack
 
 ENV NODE_ENV=production
