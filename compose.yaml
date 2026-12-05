@@ -49,6 +49,7 @@ services:
       R2_BUCKET: ${R2_BUCKET:-doclife-local}
       R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-doclife-local}
       R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-doclife-local-test-secret}
+      DOCLIFE_EMBEDDINGS_URL: ${DOCLIFE_EMBEDDINGS_URL-http://embeddings:8090}
     depends_on:
       db-setup:
         condition: service_completed_successfully
@@ -57,6 +58,11 @@ services:
       interval: 5s
       timeout: 4s
       retries: 12
+
+  embeddings:
+    build: ./scripts/embeddings
+    volumes:
+      - embedding-model:/models
 
   r2-local:
     image: node:24-bookworm-slim
@@ -85,3 +91,4 @@ services:
 volumes:
   postgres-data:
   r2-local-data:
+  embedding-model:

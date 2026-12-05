@@ -6,3 +6,5 @@
 *.tsbuildinfo
 .env*
 !.env.example
+.doclife-model/
+__pycache__/

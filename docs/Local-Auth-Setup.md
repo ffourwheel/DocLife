@@ -71,6 +71,8 @@ curl.exe -i http://localhost:3000/api/admin/members
 
 ระหว่างที่เว็บรันอยู่ worker จะอ่านเอกสารในคิวเบื้องหลัง เอกสารใหม่ค้นจากชื่อได้หลังอัปโหลด และผลจากเนื้อหาจะปรากฏเมื่ออ่านเสร็จ
 
+การค้นตามความหมายใช้บริการ `embeddings` ใน Compose ซึ่งดาวน์โหลด multilingual-e5-small แบบ ONNX ครั้งแรกและเก็บโมเดลใน volume ของเครื่อง ดูสถานะด้วย `docker compose logs embeddings` และดู [วิธีทดสอบ Hybrid Search](./Search-Benchmark.md)
+
 ```powershell
 npx --yes wrangler@4.168.0 dev --config scripts/r2-local/wrangler.toml --ip 127.0.0.1 --port 8787 --persist-to .wrangler/state
 ```

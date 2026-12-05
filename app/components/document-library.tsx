@@ -55,7 +55,7 @@ function UpcomingPanel() {
   )
 }
 
-type SearchResponse = { entries?: DocumentSearchResult[]; error?: string }
+type SearchResponse = { entries?: DocumentSearchResult[]; semanticAvailable?: boolean; error?: string }
 
 function SearchResults({ response, filters, onClear, onRetry }: {
   response?: SearchResponse; filters: SearchFilters; onClear: () => void; onRetry: () => void
@@ -65,6 +65,7 @@ function SearchResults({ response, filters, onClear, onRetry }: {
     <section className="result-section" aria-label="ผลการค้นหา">
       <h2>ผลการค้นหา</h2>
       {!response && <p className="muted" role="status">กำลังค้นหา…</p>}
+      {response?.semanticAvailable === false && <p className="muted" role="status">การค้นตามความหมายยังไม่พร้อม ขณะนี้แสดงผลจากชื่อ เลขอ้างอิง และคำตรง</p>}
       {response?.error && <EmptyState>{response.error} <button type="button" className="text-link" onClick={onRetry}>ลองค้นหาอีกครั้ง</button></EmptyState>}
       {response?.entries?.length === 0 && <EmptyState>ไม่พบเอกสารสำหรับ “{filters.q}” <button type="button" className="text-link" onClick={onClear}>ล้างคำค้นและตัวกรอง</button></EmptyState>}
       {response?.entries?.map((entry) => {
@@ -125,7 +126,9 @@ export function DocumentLibrary({ initialFilters }: { initialFilters: SearchFilt
           return
         }
         const body = await response.json()
-        if (!controller.signal.aborted) setResponse(response.ok ? { key, entries: body.results } : { key, error: body.error })
+        if (!controller.signal.aborted) setResponse(response.ok
+          ? { key, entries: body.results, semanticAvailable: body.semanticAvailable }
+          : { key, error: body.error })
       } catch {
         if (!controller.signal.aborted) setResponse({ key, error: "ค้นหาเอกสารไม่สำเร็จ" })
       }
@@ -143,7 +146,7 @@ export function DocumentLibrary({ initialFilters }: { initialFilters: SearchFilt
     <>
       <PageHeading title="คลังเอกสาร"><Button onClick={() => setUploadOpen(true)}><Plus size={24} />อัปโหลดเอกสาร</Button></PageHeading>
       <div className={`library-controls ${term ? "is-searching" : ""}`}>
-        <SearchInput value={query} onChange={setQuery} onSubmit={() => setAttempt(attempt + 1)} maxLength={maxSearchQueryLength} placeholder="ค้นหาชื่อไฟล์ เลขอ้างอิง หรือเนื้อหา" />
+        <SearchInput value={query} onChange={setQuery} onSubmit={() => setAttempt(attempt + 1)} maxLength={maxSearchQueryLength} placeholder="ค้นหาชื่อ เลขอ้างอิง หรือความหมายของเอกสาร" />
         {term && <CategorySelect value={category} onChange={setCategory} all />}
         {!term && <div className="filter-chips" aria-label="กรองตามหมวดหมู่">{filters.map((entry) =>
           <button type="button" key={entry.id} className="filter-chip" aria-pressed={category === entry.id} onClick={() => setCategory(entry.id)}>{entry.label}</button>

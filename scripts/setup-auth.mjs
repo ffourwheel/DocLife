@@ -70,6 +70,21 @@ try {
     )`)
     await connection.query(`CREATE INDEX IF NOT EXISTS archive_document_locations_terms_idx
       ON archive_document_locations USING gin(terms)`)
+    await connection.query("CREATE EXTENSION IF NOT EXISTS vector")
+    await connection.query(`ALTER TABLE archive_document_locations
+      ADD COLUMN IF NOT EXISTS semantic_offset integer NOT NULL DEFAULT 0 CHECK (semantic_offset >= -1)`)
+    await connection.query(`CREATE INDEX IF NOT EXISTS archive_document_locations_semantic_pending_idx
+      ON archive_document_locations (document_id, position) WHERE semantic_offset >= 0`)
+    await connection.query(`CREATE TABLE IF NOT EXISTS archive_document_vectors (
+      document_id uuid NOT NULL,
+      position integer NOT NULL,
+      start_offset integer NOT NULL CHECK (start_offset >= 0),
+      passage text NOT NULL,
+      model text NOT NULL,
+      embedding vector(384) NOT NULL,
+      PRIMARY KEY (document_id, position, start_offset),
+      FOREIGN KEY (document_id, position) REFERENCES archive_document_locations(document_id, position) ON DELETE CASCADE
+    )`)
     await connection.query(`INSERT INTO index_jobs(document_id)
       SELECT id FROM archive_documents WHERE ready_at IS NOT NULL AND index_status = 'pending'
       FOR UPDATE ON CONFLICT (document_id) DO NOTHING`)

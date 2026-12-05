@@ -30,4 +30,20 @@ export async function register() {
     }
   }
   setTimeout(processIndexQueue, 2_000).unref()
+
+  if (!process.env.DOCLIFE_EMBEDDINGS_URL) return
+  const { processDocumentEmbeddingBatch } = await import("./app/lib/document-embedding-worker")
+  async function processEmbeddingQueue() {
+    let delay = 10_000
+    try {
+      const outcome = await processDocumentEmbeddingBatch()
+      if (outcome === "indexed") delay = 250
+      if (outcome === "idle") delay = 2_000
+    } catch (error) {
+      console.error("DocLife could not index semantic passages", error)
+    } finally {
+      setTimeout(processEmbeddingQueue, delay).unref()
+    }
+  }
+  setTimeout(processEmbeddingQueue, 2_000).unref()
 }

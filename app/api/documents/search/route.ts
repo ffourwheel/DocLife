@@ -12,8 +12,8 @@ export async function GET(request: Request) {
     }
     const params = new URL(request.url).searchParams
     const { q, category, type } = readSearchFilters({ q: params.get("q"), category: params.get("category"), type: params.get("type") })
-    const results = await searchArchiveDocuments(access.user, access.role, q, category, type)
-    return Response.json({ results }, { headers })
+    const result = await searchArchiveDocuments(access.user, access.role, q, category, type, { signal: request.signal })
+    return Response.json(result, { headers })
   } catch (error) {
     console.error("DocLife could not search the archive", error)
     return Response.json({ error: "ค้นหาเอกสารไม่สำเร็จ กรุณาลองอีกครั้ง" }, { headers, status: 503 })

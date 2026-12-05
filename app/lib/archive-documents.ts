@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto"
 import type { PoolClient } from "pg"
-import { documentSearchTerms, parseDocumentQuery, searchSnippet } from "../document-search"
+import { documentSearchTerms, normalizeDisplayText, normalizeSearchName, parseDocumentQuery, searchSnippet } from "../document-search"
 import { bangkokDate, documentFileUrl, type Document, type DocumentLocation, type DocumentSearchResult, type FileType, type IndexError, type IndexStatus } from "../documents"
 import type { ArchiveRole, ArchiveUser } from "./access"
 import { getDatabase } from "./auth"
+import { embeddingModel, localEmbeddings } from "./local-embeddings"
 import { UploadError, type readDocumentUpload } from "./document-upload"
 import { getObjectStorage, removeOriginal, storeOriginal } from "./object-storage"
 
@@ -68,45 +69,95 @@ export async function listArchiveIndexStates() {
   return rows.map((row) => ({ id: row.id, ...indexState(row) }))
 }
 
-export async function searchArchiveDocuments(user: ArchiveUser, role: ArchiveRole, query: string, category: string, type: FileType | "") {
-  const { terms, reference } = parseDocumentQuery(query)
-  if (!terms.length) return []
+type SearchMode = "keyword" | "semantic" | "hybrid"
+type SearchRow = ArchiveRow & {
+  keyword: { position: number; label: string; heading: string | null; text: string; exact_reference: boolean | null } | null
+  semantic: { position: number; label: string; heading: string | null; text: string; rank: number } | null
+}
 
-  const { rows } = await getDatabase().query<ArchiveRow & {
-    position: number | null; label: string | null; heading: string | null; text: string | null; exact_reference: boolean | null
-  }>(
-    `WITH matches AS (
-      SELECT DISTINCT ON (location.document_id) location.document_id, position, label, heading, text,
-             $2::text = ANY(terms) AS exact_reference
-      FROM archive_document_locations location
-      JOIN archive_documents document ON document.id = location.document_id
-      WHERE location.terms @> $1::text[] AND document.ready_at IS NOT NULL
-        AND ($3 = '' OR document.category = $3) AND ($4 = '' OR document.type = $4)
-      ORDER BY location.document_id, exact_reference DESC NULLS LAST, position
-    )
-    SELECT ${fields}, position, label, heading, matches.text, exact_reference
-    FROM archive_documents LEFT JOIN matches ON matches.document_id = archive_documents.id
-    WHERE ready_at IS NOT NULL AND ($3 = '' OR category = $3) AND ($4 = '' OR type = $4)
-    ORDER BY ready_at DESC, id DESC`,
-    [terms, reference ?? null, category, type],
+export async function searchArchiveDocuments(
+  user: ArchiveUser, role: ArchiveRole, query: string, category: string, type: FileType | "",
+  { mode = "hybrid", signal }: { mode?: SearchMode; signal?: AbortSignal } = {},
+) {
+  const { terms, reference } = parseDocumentQuery(query)
+  if (!terms.length) return { results: [], semanticAvailable: true }
+  const [vector] = mode === "keyword" ? [] : await localEmbeddings("query", [query], signal) ?? []
+  const includeKeyword = mode !== "semantic"
+  if (!includeKeyword && !vector) return { results: [], semanticAvailable: false }
+  const values: unknown[] = [user.id, category, type]
+  if (includeKeyword) values.push(terms, reference ?? null)
+  const vectorParameter = values.length + 1
+  if (vector) values.push(vector, embeddingModel)
+  const lexical = `keyword AS (
+    SELECT DISTINCT ON (location.document_id) location.document_id, position, label, heading, text,
+           $5::text = ANY(location.terms) AS exact_reference
+    FROM eligible JOIN archive_document_locations location ON location.document_id = eligible.id
+    WHERE location.terms @> $4::text[]
+    ORDER BY location.document_id, exact_reference DESC NULLS LAST, position
+  )`
+  const semantic = `best_passages AS (
+    SELECT DISTINCT ON (vectors.document_id) vectors.document_id, vectors.position, vectors.passage,
+           vectors.embedding <=> $${vectorParameter}::vector AS distance
+    FROM eligible JOIN archive_document_vectors vectors ON vectors.document_id = eligible.id
+    WHERE vectors.model = $${vectorParameter + 1}
+    ORDER BY vectors.document_id, distance, vectors.position, vectors.start_offset
+  ), semantic AS (
+    SELECT best_passages.document_id, best_passages.position, location.label, location.heading, passage AS text,
+           row_number() OVER (ORDER BY distance, best_passages.document_id)::integer AS rank
+    FROM best_passages JOIN archive_document_locations location USING (document_id, position)
+    ORDER BY distance, best_passages.document_id LIMIT 50
+  )`
+  const { rows } = await getDatabase().query<SearchRow>(
+    `WITH eligible AS MATERIALIZED (
+       SELECT ${fields} FROM archive_documents
+       WHERE ready_at IS NOT NULL AND ($2 = '' OR category = $2) AND ($3 = '' OR type = $3)
+         AND EXISTS (SELECT 1 FROM memberships WHERE user_id = $1 AND status = 'active')
+     )${includeKeyword ? `, ${lexical}` : ""}${vector ? `, ${semantic}` : ""}
+     SELECT eligible.*, ${includeKeyword ? "to_jsonb(keyword)" : "NULL"} AS keyword,
+            ${vector ? "to_jsonb(semantic)" : "NULL"} AS semantic
+     FROM eligible
+     ${includeKeyword ? "LEFT JOIN keyword ON keyword.document_id = eligible.id" : ""}
+     ${vector ? `${includeKeyword ? "LEFT JOIN" : "JOIN"} semantic ON semantic.document_id = eligible.id` : ""}
+     ORDER BY ready_at DESC, id DESC`,
+    values,
   )
 
-  return rows.flatMap((row) => {
+  const queryName = normalizeSearchName(query)
+  const keywords = rows.flatMap((row) => {
+    if (mode === "semantic") return []
     const titleTerms = documentSearchTerms(row.title)
     const filenameTerms = documentSearchTerms(row.filename)
     const metadata = [...titleTerms, ...filenameTerms]
     const metadataMatch = terms.every((term) => metadata.includes(term))
-    if (!metadataMatch && !row.text) return []
-    const exactMetadata = !!reference && metadata.includes(reference)
-    const useLocation = !!row.text && (!exactMetadata || row.exact_reference)
-    const titleMatches = reference && exactMetadata ? titleTerms.includes(reference) : terms.some((term) => titleTerms.includes(term))
+    const exactTitle = normalizeSearchName(row.title) === queryName
+    const filename = normalizeSearchName(row.filename)
+    const exactFilename = filename === queryName || filename.replace(/\.(pdf|docx)$/u, "") === queryName
+    const exactMetadata = exactTitle || exactFilename || (!!reference && metadata.includes(reference))
+    if (!metadataMatch && !row.keyword && !exactMetadata) return []
+    const location = row.keyword && (!exactMetadata || row.keyword.exact_reference) ? row.keyword : undefined
+    const titleMatches = exactTitle || (!exactFilename &&
+      (reference && exactMetadata ? titleTerms.includes(reference) : terms.some((term) => titleTerms.includes(term))))
+    const exact = exactMetadata || row.keyword?.exact_reference === true
+    return [{ id: row.id, location, text: location?.text ?? (titleMatches ? row.title : row.filename),
+      exact, tier: exactMetadata ? 0 : exact ? 1 : metadataMatch ? 2 : 3 }]
+  }).sort((a, b) => a.tier - b.tier)
+
+  const keywordById = new Map(keywords.map((entry, index) => [entry.id, { ...entry, rank: index + 1 }]))
+  const rrfScore = (rank?: number) => rank === undefined ? 0 : 1 / (60 + rank)
+  const results = rows.flatMap((row) => {
+    const keyword = keywordById.get(row.id)
+    const semanticMatch = row.semantic
+    if (!keyword && !semanticMatch) return []
+    const location = keyword ? keyword.location : semanticMatch
     const result: DocumentSearchResult = {
       ...toDocument(row, role === "admin" || row.uploader_id === user.id),
-      matchText: searchSnippet(useLocation ? row.text! : titleMatches ? row.title : row.filename, query),
-      location: useLocation ? { position: row.position!, label: row.label!, heading: row.heading ?? undefined } : undefined,
+      matchText: keyword ? searchSnippet(keyword.text, query) : normalizeDisplayText(semanticMatch!.text).replace(/\s+/gu, " ").trim(),
+      location: location ? { position: location.position, label: location.label, heading: location.heading ?? undefined } : undefined,
     }
-    return [{ result, rank: exactMetadata || row.exact_reference ? 0 : metadataMatch ? 1 : 2 }]
-  }).sort((a, b) => a.rank - b.rank).map(({ result }) => result)
+    return [{ result, exactTier: keyword?.exact ? keyword.tier : 2,
+      score: rrfScore(keyword?.rank) + rrfScore(semanticMatch?.rank) }]
+  }).sort((a, b) => a.exactTier - b.exactTier || b.score - a.score).map(({ result }) => result)
+  return { results, semanticAvailable: mode === "keyword" || !!vector }
 }
 
 export async function findDocumentLocation(id: string, position?: number) {

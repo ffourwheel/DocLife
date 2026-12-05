@@ -32,6 +32,10 @@ function normalizeSearchText(value: string) {
   return normalizeDisplayText(value).replace(/\u200b/g, " ").replace(dashes, "-")
 }
 
+export function normalizeSearchName(value: string) {
+  return normalizeSearchText(value).replace(/\s+/gu, " ").trim().toLowerCase()
+}
+
 function referenceTokens(text: string): Token[] {
   return [...text.matchAll(references)].flatMap(({ 0: value, index }) =>
     /\p{N}/u.test(value) && value.length <= maxSearchQueryLength
