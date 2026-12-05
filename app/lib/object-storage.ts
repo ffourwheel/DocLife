@@ -33,7 +33,7 @@ function createObjectStorage() {
     responseChecksumValidation: "WHEN_REQUIRED",
     maxAttempts: 2,
   })
-  return { client, bucket: R2_BUCKET }
+  return { client, bucket: R2_BUCKET, endpoint }
 }
 
 export function getObjectStorage() {

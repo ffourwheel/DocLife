@@ -1,0 +1,14 @@
+# Use this override while no DocLife instance is writing to this archive.
+services:
+  db:
+    ports:
+      - "127.0.0.1:55432:5432"
+  web:
+    command: ["sleep", "infinity"]
+    healthcheck:
+      disable: true
+    ports:
+      - "127.0.0.1:8787:8787"
+  r2-local:
+    environment:
+      DOCLIFE_R2_LISTEN_HOST: "0.0.0.0"

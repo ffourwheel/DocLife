@@ -8,7 +8,8 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "db:setup": "node --env-file-if-exists=.env.local scripts/setup-auth.mjs",
-    "benchmark:search": "node --experimental-transform-types scripts/search-benchmark/run.mjs"
+    "benchmark:search": "node --experimental-transform-types scripts/search-benchmark/run.mjs",
+    "archive": "node --env-file-if-exists=.env.archive scripts/archive-maintenance.mjs"
   },
   "engines": {
     "node": ">=22.19.0"
