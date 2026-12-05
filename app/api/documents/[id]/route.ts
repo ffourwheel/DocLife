@@ -1,5 +1,5 @@
 import { after } from "next/server"
-import { isArchiveCategoryId, isDocumentId, isDocumentTitle, maxDocumentNoteLength } from "../../../documents"
+import { isArchiveCategoryId, isDocumentDueDate, isDocumentId, isDocumentTitle, maxDocumentNoteLength } from "../../../documents"
 import { readArchiveAccess } from "../../../lib/access"
 import { cleanDeletedDocument, deleteArchiveDocument, DocumentEditError, updateArchiveDocument } from "../../../lib/archive-documents"
 
@@ -25,8 +25,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       return reply({ error: "ข้อมูลเอกสารไม่ถูกต้อง" }, 422)
     }
 
-    const { title, category, note } = body as Record<string, unknown>
-    if (title === undefined && category === undefined && note === undefined) {
+    const { title, category, note, dueOn } = body as Record<string, unknown>
+    if (title === undefined && category === undefined && note === undefined && dueOn === undefined) {
       return reply({ error: "กรุณาระบุข้อมูลที่ต้องการแก้ไข" }, 422)
     }
     if (title !== undefined && (typeof title !== "string" || !isDocumentTitle(title.trim()))) {
@@ -38,11 +38,15 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if (note !== undefined && (typeof note !== "string" || note.length > maxDocumentNoteLength || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(note))) {
       return reply({ error: "กรุณาตรวจสอบหมายเหตุเอกสาร" }, 422)
     }
+    if (dueOn !== undefined && dueOn !== null && (typeof dueOn !== "string" || !isDocumentDueDate(dueOn))) {
+      return reply({ error: "กรุณาตรวจสอบวันครบกำหนด" }, 422)
+    }
 
     const document = await updateArchiveDocument(id, access.user.id, access.role, {
       title: title?.trim(),
       category,
       note: note?.trim(),
+      dueOn,
     })
     return reply({ document })
   } catch (error) {

@@ -5,7 +5,7 @@ import type { ReadableStream as NodeReadableStream } from "node:stream/web"
 import busboy from "busboy"
 import { SaxesParser, type SaxesTagNS } from "saxes"
 import { fromBuffer, type Entry, type ZipFile } from "yauzl"
-import { isArchiveCategoryId, isDocumentId, isDocumentTitle, maxDocumentBytes, maxPdfPages, uncategorizedCategoryId } from "../documents"
+import { isArchiveCategoryId, isDocumentDueDate, isDocumentId, isDocumentTitle, maxDocumentBytes, maxPdfPages, uncategorizedCategoryId } from "../documents"
 
 const maxRequestBytes = maxDocumentBytes + 64 * 1024
 const maxXmlBytes = 32 * 1024 * 1024
@@ -240,8 +240,7 @@ export async function readDocumentUpload(request: Request) {
   if (!isDocumentId(id) || !isDocumentTitle(title) || !isArchiveCategoryId(category)) {
     throw new UploadError("ตรวจสอบชื่อและหมวดหมู่เอกสาร", 422)
   }
-  if (dueOn && (!/^[1-9]\d{3}-\d{2}-\d{2}$/.test(dueOn) || !Number.isFinite(Date.parse(dueOn)) ||
-      new Date(dueOn).toISOString().slice(0, 10) !== dueOn)) {
+  if (dueOn && !isDocumentDueDate(dueOn)) {
     throw new UploadError("เลือกวันครบกำหนดที่ถูกต้อง", 422)
   }
 

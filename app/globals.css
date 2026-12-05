@@ -309,6 +309,8 @@ mark { background: #fff09b; color: #382e08; border-radius: 3px; padding-inline: 
 .field > small { font-weight: 400; }
 .field > :is(input, textarea) { min-height: 44px; padding: 7px 12px; border: 1px solid var(--control-line); border-radius: 8px; background: var(--surface); font-weight: 400; }
 .field select { font-weight: 400; }
+.due-date-field { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.due-date-field .field { flex: 1 1 180px; }
 .upload-category-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 13px; }
 .upload-category-controls .select-wrap { flex: 1 1 180px; }
 .upload-category-controls .text-link { min-height: 36px; }

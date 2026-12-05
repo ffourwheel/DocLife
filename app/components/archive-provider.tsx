@@ -1,7 +1,7 @@
 "use client"
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react"
-import { uncategorizedCategoryId, type ArchiveCategory, type Document, type DocumentIndex, type Theme } from "../documents"
+import { bangkokDate, millisecondsUntilBangkokMidnight, uncategorizedCategoryId, type ArchiveCategory, type Document, type DocumentIndex, type Theme } from "../documents"
 import type { ArchiveRole } from "../lib/access"
 
 type ArchiveState = {
@@ -19,19 +19,36 @@ type ArchiveState = {
 
 const ArchiveContext = createContext<ArchiveState | null>(null)
 
-export function ArchiveProvider({ children, initialDocuments, initialCategories, initialTheme, today, displayName, role }: {
+export function ArchiveProvider({ children, initialDocuments, initialCategories, initialTheme, initialToday, displayName, role }: {
   children: ReactNode
   initialDocuments: Document[]
   initialCategories: ArchiveCategory[]
   initialTheme: Theme
-  today: string
+  initialToday: string
   displayName: string
   role: ArchiveRole
 }) {
   const [documents, setDocuments] = useState(initialDocuments)
   const [categories, setCategories] = useState(initialCategories)
   const [theme, setTheme] = useState(initialTheme)
+  const [today, setToday] = useState(initialToday)
   const hasPendingIndex = documents.some(({ indexStatus }) => indexStatus === "pending")
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>
+    function refreshToday() {
+      clearTimeout(timer)
+      const now = new Date()
+      setToday(bangkokDate(now))
+      timer = setTimeout(refreshToday, millisecondsUntilBangkokMidnight(now))
+    }
+    refreshToday()
+    document.addEventListener("visibilitychange", refreshToday)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener("visibilitychange", refreshToday)
+    }
+  }, [])
 
   useEffect(() => {
     if (!hasPendingIndex) return

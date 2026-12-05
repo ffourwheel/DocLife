@@ -184,16 +184,17 @@ export async function updateArchiveDocument(
   id: string,
   userId: string,
   role: ArchiveRole,
-  changes: { title?: string; category?: string; note?: string },
+  changes: { title?: string; category?: string; note?: string; dueOn?: string | null },
 ) {
   const database = getDatabase()
   const { rows: [updated] } = await database.query<ArchiveRow>(
     `UPDATE archive_documents
      SET title = COALESCE($4, title), category = COALESCE($5, category),
-         note = CASE WHEN $6::text IS NULL THEN note ELSE NULLIF($6, '') END
+         note = CASE WHEN $6::text IS NULL THEN note ELSE NULLIF($6, '') END,
+         due_on = CASE WHEN $7::boolean THEN $8::date ELSE due_on END
      WHERE id = $1 AND ready_at IS NOT NULL AND ($3::boolean OR uploader_id = $2)
      RETURNING ${fields}`,
-    [id, userId, role === "admin", changes.title, changes.category, changes.note],
+    [id, userId, role === "admin", changes.title, changes.category, changes.note, changes.dueOn !== undefined, changes.dueOn],
   ).catch((error) => {
     if (error?.code === "23503" && error.constraint === "archive_documents_category_fk") {
       throw new DocumentEditError("หมวดหมู่นี้ไม่มีแล้ว กรุณาเลือกหมวดหมู่ใหม่", 422)

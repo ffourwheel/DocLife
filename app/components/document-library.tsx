@@ -4,7 +4,7 @@ import { ChevronRight, ExternalLink, Eye, Folder, Plus } from "lucide-react"
 import Link from "next/link"
 import { useEffect, useState } from "react"
 import { searchParamsFor, type SearchFilters } from "../document-search"
-import { daysUntil, formatDate, maxSearchQueryLength, type Document, type DocumentSearchResult, type FileType } from "../documents"
+import { deadlineLabel, documentDeadlines, formatDate, maxSearchQueryLength, type Document, type DocumentSearchResult, type FileType } from "../documents"
 import { useArchive } from "./archive-provider"
 import { CategoryBadge, CategorySelect, FileTypeSelect, IndexStatus } from "./document-controls"
 import { DocumentForm } from "./document-form"
@@ -36,11 +36,8 @@ function DocumentTable({ entries }: { entries: Document[] }) {
 
 function UpcomingPanel() {
   const { documents, today } = useArchive()
-  const upcoming = documents.flatMap((entry) => {
-    if (!entry.dueOn) return []
-    const days = daysUntil(entry.dueOn, today)
-    return days >= 0 && days <= 30 ? [{ entry, dueOn: entry.dueOn, days }] : []
-  }).sort((left, right) => left.days - right.days).slice(0, 2)
+  const deadlines = documentDeadlines(documents, today)
+  const upcoming = [...deadlines.today, ...deadlines.upcoming].slice(0, 2)
 
   return (
     <aside className="card upcoming-panel">
@@ -48,7 +45,7 @@ function UpcomingPanel() {
       {upcoming.length === 0 && <p className="muted">ไม่มีเอกสารใกล้ครบกำหนด</p>}
       {upcoming.map(({ entry, dueOn, days }) => <Link className="upcoming-row" key={entry.id} href={`/documents/${entry.id}`}>
         <FileIcon type={entry.type} /><span><strong>{entry.title}</strong><small>ครบกำหนด {formatDate(dueOn)}</small></span>
-        <Badge tone="warning">{days === 0 ? "ครบวันนี้" : `เหลือ ${days} วัน`}</Badge>
+        <Badge tone="warning">{deadlineLabel(days)}</Badge>
       </Link>)}
       <Link className="text-link panel-link" href="/due">ดูทั้งหมด <ChevronRight size={19} /></Link>
     </aside>

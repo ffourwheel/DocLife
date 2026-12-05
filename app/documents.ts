@@ -68,12 +68,43 @@ export function bangkokDate(date: Date) {
   return isoDate.format(date)
 }
 
+export function millisecondsUntilBangkokMidnight(now: Date) {
+  const midnight = Date.parse(`${bangkokDate(now)}T00:00:00+07:00`)
+  return midnight + millisecondsPerDay - now.getTime()
+}
+
+export function isDocumentDueDate(value: string) {
+  if (!/^[1-9]\d{3}-\d{2}-\d{2}$/.test(value)) return false
+  const date = new Date(value)
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
+}
+
 export function formatDate(date: string) {
   return thaiDate.format(new Date(date))
 }
 
-export function daysUntil(date: string, today: string) {
-  return (Date.parse(date) - Date.parse(today)) / millisecondsPerDay
+type DocumentDeadline = { entry: Document; dueOn: string; days: number }
+
+export function documentDeadlines(documents: Document[], today: string) {
+  const groups: Record<"overdue" | "today" | "upcoming", DocumentDeadline[]> = { overdue: [], today: [], upcoming: [] }
+  const todayTime = Date.parse(today)
+  for (const entry of documents) {
+    if (!entry.dueOn) continue
+    const days = (Date.parse(entry.dueOn) - todayTime) / millisecondsPerDay
+    const deadline = { entry, dueOn: entry.dueOn, days }
+    if (days < 0) groups.overdue.push(deadline)
+    else if (days === 0) groups.today.push(deadline)
+    else if (days <= 30) groups.upcoming.push(deadline)
+  }
+  groups.overdue.sort((left, right) => left.days - right.days)
+  groups.upcoming.sort((left, right) => left.days - right.days)
+  return groups
+}
+
+export function deadlineLabel(days: number) {
+  if (days < 0) return `เกิน ${-days} วัน`
+  if (days === 0) return "ครบวันนี้"
+  return `อีก ${days} วัน`
 }
 
 export function matchesQuery(document: Document, query: string) {

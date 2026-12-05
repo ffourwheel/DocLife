@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, type FormEvent } from "react"
+import { useRef, useState, type FormEvent } from "react"
 import { maxDocumentNoteLength, maxDocumentTitleLength, type Document } from "../documents"
 import { useArchive } from "./archive-provider"
 import { CategorySelect } from "./document-controls"
@@ -11,6 +11,9 @@ export function DocumentEditForm({ entry, onClose }: { entry: Document; onClose:
   const [title, setTitle] = useState(entry.title)
   const [category, setCategory] = useState(entry.category)
   const [note, setNote] = useState(entry.note ?? "")
+  const initialDueOn = entry.dueOn ?? ""
+  const [dueOn, setDueOn] = useState(initialDueOn)
+  const dueInput = useRef<HTMLInputElement>(null)
   const [error, setError] = useState("")
   const [saving, setSaving] = useState(false)
 
@@ -24,7 +27,7 @@ export function DocumentEditForm({ entry, onClose }: { entry: Document; onClose:
       const response = await fetch(`/api/documents/${entry.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, category, note }),
+        body: JSON.stringify({ title, category, note, dueOn: dueOn === initialDueOn ? undefined : dueOn || null }),
       })
       const result: { document?: Document; error?: string } = await response.json()
       if (!response.ok || !result.document) {
@@ -51,6 +54,15 @@ export function DocumentEditForm({ entry, onClose }: { entry: Document; onClose:
         <label className="field">หมวดหมู่
           <CategorySelect value={category} onChange={setCategory} disabled={saving} />
         </label>
+        <div className="due-date-field">
+          <label className="field">วันครบกำหนด (ไม่บังคับ)
+            <input ref={dueInput} type="date" value={dueOn} onChange={(event) => setDueOn(event.target.value)}
+              min="1000-01-01" max="9999-12-31" disabled={saving} />
+          </label>
+          <Button variant="secondary" disabled={saving || !dueOn} onClick={() => { setDueOn(""); dueInput.current?.focus() }}>
+            ล้างวันครบกำหนด
+          </Button>
+        </div>
         <label className="field">หมายเหตุ
           <textarea value={note} onChange={(event) => setNote(event.target.value)} maxLength={maxDocumentNoteLength} rows={4} disabled={saving} />
         </label>

@@ -14,7 +14,7 @@ export default async function ArchiveLayout({ children }: { children: React.Reac
   const [documents, categories] = await Promise.all([listArchiveDocuments(user.id, role), listArchiveCategories()])
 
   return (
-    <ArchiveProvider key={user.id} initialTheme={theme} initialDocuments={documents} initialCategories={categories} today={today} displayName={displayName} role={role}>
+    <ArchiveProvider key={user.id} initialTheme={theme} initialDocuments={documents} initialCategories={categories} initialToday={today} displayName={displayName} role={role}>
       <AppShell role={role}>{children}</AppShell>
     </ArchiveProvider>
   )
